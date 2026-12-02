@@ -10,7 +10,7 @@ on:
         description: Expected frontend/backend version
         required: true
         type: string
-        default: '1.1.3'
+        default: '1.1.4'
       observe_seconds:
         description: Optional low-frequency availability observation during staging rebuild
         type: choice

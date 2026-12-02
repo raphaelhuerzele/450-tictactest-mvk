@@ -1,0 +1,22 @@
+{
+  "checkedAt": "2026-12-02T09:21:19.162Z",
+  "commandId": "a8664ae5-3810-4c40-96a3-d505f03cf8e8",
+  "results": [
+    {
+      "environment": "staging",
+      "instance": "i-0f6db70057a6fa154",
+      "version": "1.1.4",
+      "jarSha256": "c325dbb1549d98d0ab147f88a0d67e9c8c7c8599e162678be8c9aa7c5a1dfc94",
+      "frontendArchiveSha256": "0df51a8ce22e3d46deae26d013fd5612ecbf92111bc229d421443a4d3e7722a1",
+      "service": "active"
+    },
+    {
+      "environment": "prod",
+      "instance": "i-0c79688126963af89",
+      "version": "1.1.4",
+      "jarSha256": "c325dbb1549d98d0ab147f88a0d67e9c8c7c8599e162678be8c9aa7c5a1dfc94",
+      "frontendArchiveSha256": "0df51a8ce22e3d46deae26d013fd5612ecbf92111bc229d421443a4d3e7722a1",
+      "service": "active"
+    }
+  ]
+}
