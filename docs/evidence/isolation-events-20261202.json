@@ -1,0 +1,13 @@
+﻿{
+    "account":  "912178736500",
+    "stagingBefore":  "i-0117a365b0447c806",
+    "stagingUrlBefore":  "http://35.171.13.1",
+    "prod":  "i-0c79688126963af89",
+    "prodUrl":  "http://52.70.94.219",
+    "destroyStartedAt":  "2026-12-02T09:06:23.0123908Z",
+    "destroyCompletedAt":  "2026-12-02T09:07:00.2563535Z",
+    "rebuildCompletedAt":  "2026-12-02T09:08:07.4344722Z",
+    "applicationRestoredAt":  "2026-12-02T09:09:07.7747611Z",
+    "stagingAfter":  "i-0f6db70057a6fa154",
+    "stagingUrlAfter":  "http://44.207.49.34"
+}

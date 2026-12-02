@@ -2,7 +2,7 @@
 
 ## Webapp-Aufträge 324
 
-Web-App: [TicTacTest im Browser](http://35.171.13.1/) (nur während der laufenden AWS-Lab-Session erreichbar; der Schul-Webfilter kann die IP blockieren).
+Web-App: [Staging](http://44.207.49.34/) · [Prod](http://52.70.94.219/) (nur bei laufenden AWS-Lab-Instanzen erreichbar; der Schul-Webfilter kann die IPs blockieren).
 
 Das unveränderte Release-JAR wird über ttyd auf EC2 im Browser gespielt. nginx liefert das getrennt versionierte Frontend aus. OpenTofu provisioniert die Infrastruktur; Releases installieren nur geänderte Komponenten über SSM und geprüfte GitHub-Release-Assets. Der Lab-Zugang ist zeitlich begrenzt.
 

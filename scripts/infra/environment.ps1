@@ -44,7 +44,7 @@ try {
     $localState = Join-Path $root "infra/terraform.tfstate.d/$workspace/terraform.tfstate"
     if (Test-Path -LiteralPath $localState) {
         $state = Invoke-Checked $Tofu @('-chdir=infra', 'state', 'pull')
-        $state | Set-Content -Encoding utf8 (Join-Path $backupDirectory "$workspace-$(Get-Date -Format 'yyyyMMdd-HHmmss-fff').json")
+        [System.IO.File]::WriteAllText((Join-Path $backupDirectory "$workspace-$(Get-Date -Format 'yyyyMMdd-HHmmss-fff').json"), ($state -join "`n"), [System.Text.UTF8Encoding]::new($false))
     }
     if ($Action -eq 'plan') {
         Invoke-Checked $Tofu @('-chdir=infra', 'plan', '-input=false', '-no-color', $variables, "-out=$planName")

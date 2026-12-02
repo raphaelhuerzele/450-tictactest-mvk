@@ -1,0 +1,20 @@
+﻿[
+    {
+        "environment":  "prod",
+        "workspace":  "prod-912178736500",
+        "account":  "912178736500",
+        "instance":  "i-0c79688126963af89",
+        "frontend":  "http://52.70.94.219",
+        "planExitCode":  0,
+        "checkedAt":  "2026-12-02T09:10:21.8679791Z"
+    },
+    {
+        "environment":  "staging",
+        "workspace":  "lab-912178736500",
+        "account":  "912178736500",
+        "instance":  "i-0f6db70057a6fa154",
+        "frontend":  "http://44.207.49.34",
+        "planExitCode":  0,
+        "checkedAt":  "2026-12-02T09:10:31.2518521Z"
+    }
+]

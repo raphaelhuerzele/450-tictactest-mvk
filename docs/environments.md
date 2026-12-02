@@ -16,6 +16,8 @@ Eine Umgebung besteht hier aus fünf Teilen:
 
 Eine zweite Umgebung schützt Spielende vor einem defekten JAR, einer falschen Terminal-URL und einer fehlerhaften Frontend-/Backend-Kombination. Sie verhindert weder abgelaufene AWS-Lab-Credentials noch einen lokalen Schul-Webfilter oder einen Fehler im gemeinsamen Infrastrukturcode. Ein geprüfter Fix muss weiterhin in beide Konfigurationen gelangen.
 
+CI ist dabei ein kurzlebiger Runner für Build und Tests, keine vierte dauerhaft betriebene Zielumgebung.
+
 Lokale Tests prüfen Spiellogik und Browserinteraktion, aber nicht das echte Instance Profile, Amazon-Linux-Pakete, Security Groups oder den öffentlichen nginx-WebSocket-Pfad. Direktes Testen auf prod würde laufende Spiele durch Neustarts beenden und Fehler sofort für Nutzende sichtbar machen. Auf staging finden Entwickelnde und Testpersonen solche Fehler zuerst; auf prod bemerken sie sonst die Spielenden oder der Betrieb.
 
 Die drei wichtigsten Gründe sind Schutz der laufenden Spiele, produktionsnahe Prüfung und eine kontrollierte Freigabe identischer Artefakte. Komplexer werden mindestens die Zuordnung der Endpoints/Secrets, getrennte States und Kosten sowie die Verwaltung unterschiedlicher Komponentenstände und ihrer Freigaben. Für eine rein lokale, kurzlebige Demo ohne andere Nutzende genügt eine einzige Umgebung; für die öffentlich bereitgestellte Anwendung planen wir zwei isolierte Cloud-Ziele.
@@ -30,17 +32,17 @@ Status: **I** = im Repository implementiert, **K** = Konzept für Folgeaufträge
 | --- | --- | --- | --- | --- |
 | Zweck | Entwickeln und ausprobieren | Produktionsnahe Prüfung und Abnahme | Freigegebene Version für Spielende | I/K |
 | Nutzende | Entwickelnde Person | Entwickler, Tester, PO/Beta-Testpersonen | Spielende; Betrieb zur Überwachung | K |
-| Standort | Devcontainer/lokale Web-Konsole | Bisherige AWS-Umgebung | Separate neue AWS-Instanz | I/N |
-| Artefakt | Lokaler Build zur Entwicklung; heruntergeladene Assets zur Betriebsprüfung | Unverändertes JAR und Frontend aus Release | Dieselben freigegebenen Release-Assets, kein Neubau | I/N |
+| Standort | Devcontainer/lokale Web-Konsole | Bisherige AWS-Umgebung | Separate neue AWS-Instanz | I |
+| Artefakt | Lokaler Build zur Entwicklung; heruntergeladene Assets zur Betriebsprüfung | Unverändertes JAR und Frontend aus Release | Dieselben freigegebenen Release-Assets, kein Neubau | I |
 | Auslöser | Lokaler Start/Befehl | Release-Tag vX.Y.Z nach grünem Release-Build | In 324-2 einmal manuell; spätere Promotion nach Gate G4 | I/K |
 | Debug/Fehler/Logs | Vollständige lokale Diagnose | Diagnose über SSM/journal; Exceptions des unveränderten JAR sichtbar | Keine Secrets oder Betriebslogs öffentlich; JAR-Ausnahmen bleiben derzeit sichtbar | I; zusätzliche Fehlerredaktion K |
 | Daten heute | Synthetische Partien, verlierbar | Synthetische Partien, kein Backup nötig; Abnahmen in Git/Actions | Flüchtiger Spielzustand; laufende Spiele gehen bei Neustart verloren | I |
 | Falls Spielstände/Rangliste hinzukommen | Synthetisch, löschbar | Nur synthetisch oder irreversibel anonymisiert; keine Rohkopie echter Prod-Daten | Echte Daten mit Aufbewahrung/Backup, Restore-Test und kompatiblen Migrationen | K |
-| Zugriff App/Logs/SSH | Nur lokal; lokale Logs | Öffentliche Spiel-URL im Lab, Logs nur Betrieb über SSM; kein SSH | Öffentliche Spiel-URL im Lab, Logs nur Betrieb über SSM; kein SSH | I/N; Authentifizierung/TLS K |
-| Größe | Lokaler Rechner/Devcontainer | t3.micro, 1 GiB, maximal vier ttyd-Verbindungen | t3.micro, gleiche JVM-/Dienstlimits | I/N; Kapazität theoretisch |
+| Zugriff App/Logs/SSH | Nur lokal; lokale Logs | Öffentliche Spiel-URL im Lab, Logs nur Betrieb über SSM; kein SSH | Öffentliche Spiel-URL im Lab, Logs nur Betrieb über SSM; kein SSH | I; Authentifizierung/TLS K |
+| Größe | Lokaler Rechner/Devcontainer | t3.micro, 1 GiB, maximal vier ttyd-Verbindungen | t3.micro, gleiche JVM-/Dienstlimits | I; Kapazität theoretisch |
 | Abbau erlaubt? | Jederzeit | Nur geplantes Experiment oder Wartung; Abnahme vorher sichern | Kein Routine-Abbau; ausdrückliche Betriebsentscheidung erforderlich | K; Zielwahl im Helfer I |
-| Erkennbar durch | localhost und lokales Terminal | Eigene URL, GitHub-Environment staging, Environment-Tags | Andere URL, GitHub-Environment prod, Environment-Tags | I/N; Banner K |
-| Eigene Zeile: State/Isolation | Kein Cloud-State | Account-qualifizierter bisheriger Workspace | Getrennter prod-Workspace | I/N |
+| Erkennbar durch | localhost und lokales Terminal | Eigene URL, GitHub-Environment staging, Environment-Tags | Andere URL, GitHub-Environment prod, Environment-Tags | I; Banner K |
+| Eigene Zeile: State/Isolation | Kein Cloud-State | Account-qualifizierter bisheriger Workspace | Getrennter prod-Workspace | I |
 | Eigene Zeile: Freigabe | Lokaler Test | Gate-Ergebnisse und Abnahme dokumentieren | Freigabe nach G4, Rollback nach G5 | K (450-1) |
 | Eigene Zeile: Budget | Keine EC2-Kosten | Nach Arbeit beenden/stoppen gemäß Lab-Regeln | Ebenfalls Budget beachten; beide Instanzen kosten parallel | Betriebsregel |
 

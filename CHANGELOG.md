@@ -4,6 +4,16 @@ Alle relevanten Änderungen an TicTacTest werden in dieser Datei dokumentiert. D
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-02
+
+### Changed
+
+- Bestehende Lab-Umgebung ohne Instanzersatz als staging übernehmen und prod mit getrenntem OpenTofu-State bereitstellen.
+- Release-Deployment ausdrücklich auf staging richten; manueller Prod-Bootstrap, getrennte Environment-Variables und Concurrency pro Ziel.
+- Konto-/Zielprüfung, State-Sicherung und gemeinsame temporäre Lab-Credentials ergänzen.
+- Umgebungskonzept, Versionsszenarien und versioniertes Testkonzept mit Quality Gates, Validierung und theoretischer Kapazitätsplanung vervollständigen.
+- Öffentliche Browser- und niedrigfrequente Isolationsnachweise für beide Umgebungen ermöglichen.
+
 ## [1.1.3] - 2026-11-04
 
 ### Changed
