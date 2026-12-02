@@ -79,6 +79,54 @@ Jeder gemeldete Befund sowie fehlgeschlagene Dateianalysen lassen den Build sche
 
 Das Ergebnis bezieht sich auf diese dokumentierten Standardregeln. Eine abweichende schulische Connected-Mode-Regelkonfiguration müsste zusätzlich geprüft werden.
 
+## Tests und Freigaben für Environments
+
+Ergänzung vom 02.12.2026 zur ersten Hälfte des Environments-Auftrags. Das [Umgebungskonzept mit Matrix](environments.md) definiert Dev, Staging und Prod sowie ihre Verantwortlichkeiten. Die folgende Matrix ist die verbindliche Vorgabe für die spätere Promotion-Pipeline. Aktuell sind CI, Release-Build und Deploy-Prüfungen nur für `lab` automatisiert; getrennte Dev-/Staging-/Prod-Gates und Reviewer-Freigaben sind noch nicht eingerichtet.
+
+### Test- und Gate-Matrix
+
+| Stufe / Übergang | Pflichtprüfung und messbares Bestehenskriterium | Nachweis / Entscheidung |
+| --- | --- | --- |
+| Commit / PR → main | Java-Tests einschließlich QuickTheories erfolgreich, mindestens 90 % Branch-Coverage, PITest-Lauf erfolgreich, SonarLint ohne Befunde; Tests der Release-Änderungserkennung erfolgreich | CI-Reports und Review; fehlgeschlagene Pflichtprüfung verhindert die Freigabe |
+| main → Release / Dev | Release-Tag gehört zu main; Changelog vorhanden; vollständiger Release-Build grün; ausführbares JAR gewinnt die Smoke-Partie; JAR, Frontend-ZIP und SHA256SUMS vorhanden und Digests korrekt | Release-Workflow und Asset-Manifest; danach automatische Bereitstellung des Release in Dev vorgesehen |
+| Dev → Staging | Deploy ohne Infrastruktur-Neuerstellung; jede geänderte Komponente meldet exakt ihre Zielversion; getrennte Frontend-/Backend-Konfiguration funktioniert; JAR-Smoke und HTTP-Prüfungen bestehen | Dev-Deploy-/Testlauf, getestetes Komponentenpaar und Freigabe der testverantwortlichen Person |
+| Staging → Prod | Öffentlicher Browser-E2E mit Zielpaar: vollständige Partie bis zum erwarteten Sieger, vier getrennte Sitzungen, ungültige Eingabe beendet nur die Partie, Neustart erzeugt ein frisches Spiel; keine UI-Fehleranzeige; relevante Selektions-/Fehler-/Rollback-Prüfungen bestanden; keine offenen blockierenden Fehler | JSON, Screenshot, Komponenten-Digests und dokumentierte Abnahme; unabhängiger Required Reviewer für Prod |
+| Prod nach Deployment | HTTP-Versionen entsprechen dem freigegebenen Paar, Frontend und Terminal erreichbar, eine vollständige Smoke-Partie erfolgreich | Prod-Deployment-/Smoke-Protokoll; Fehler führt zum dokumentierten Rollback und sperrt weitere Promotion |
+
+Ein erfolgreicher PITest-Lauf ist erforderlich; es existiert derzeit kein zusätzlich erzwungener Mindest-Mutationsscore. Der tatsächlich gemessene Score wird mitgeführt. Historische Werte wie 100 % Branch-Coverage oder 78/78 erkannte Mutationen sind Nachweise eines bestimmten Laufs und ersetzen keine Prüfung des aktuellen Kandidaten.
+
+### Selektive Deployments und Kompatibilität
+
+| Änderung / Fall | Erwartung und Prüfung |
+| --- | --- |
+| Nur Frontend | Neues Frontend, Backend-Version und Dienst-Startzeit unverändert; Infrastruktur-Konfiguration bleibt erhalten; gemeinsam aktives Paar besteht Browser-E2E |
+| Nur Backend | Neues Backend, Frontend-Version und aktive Frontend-Dateien unverändert; exakte Backend-Version und Spiel prüfen |
+| Beide Komponenten | Beide Zielversionen installiert; gemeinsame Browser-Abnahme besteht |
+| Nur Dokumentation oder Tests | Keine App-Komponente deployt; ein main-Push erzeugt kein Deployment |
+| Zielumgebung hat Releases ausgelassen | Gegen ihre tatsächlich aktiven Backend-/Frontend-Tags vergleichen; alle relevanten Änderungen seit diesen Ständen berücksichtigen; bei unklarem Iststand beide Komponenten explizit installieren |
+
+Die bestehenden Node-Tests prüfen die Pfadklassifikation, ersten Release, vorherigen stabilen Release und erzwungenen Rollback. In der künftigen Mehrumgebungs-Pipeline kommen Integrationstests für ausgelassene Releases und unterschiedlich alte Komponentenstände hinzu. Eine neue Freigabe gilt immer für das genaue Paar und die Digests, nicht pauschal für einen Frontend- oder Backend-Tag.
+
+### Fehlerfälle und Wiederherstellung
+
+Vor der ersten Prod-Promotion sowie bei Änderungen an Installer, Workflow, Berechtigungen oder Konfiguration werden die betroffenen folgenden Fälle in Staging geprüft:
+
+- Falscher Digest oder nicht startbares JAR: Abbruch vor Aktivierung, vorherige Version und aktiver Dienst bleiben erhalten.
+- Abgewiesene AWS-Credentials: Abbruch vor App-Änderungen, verständliche Fehlermeldung; nach Erneuerung denselben Release ohne Neubau erneut deployen.
+- Versionsabweichung oder Timeout: Workflow rot, keine Weiterpromotion; bei bereits erfolgter Aktivierung letzte freigegebene Version wiederherstellen und erneut prüfen.
+- Frontend-Archiv enthält entfernte Dateien nicht mehr: Sie werden nicht weiter ausgeliefert; die von OpenTofu gelieferte `config.js` bleibt unverändert.
+- Zwei Deployments auf dieselbe Umgebung: serialisierte Ausführung; kein konkurrierender Versionswechsel. Backend-Neustarts dürfen laufende Spiele beenden und müssen bei der Freigabe berücksichtigt werden.
+- Rollback vom aktuellen zum vorherigen freigegebenen Paar: beide Versionen und Browserfunktion korrekt, gleiche Instanz und kein Infrastruktur-Apply; Ausgangsstand und Wiederherstellungsdauer protokollieren.
+- Infrastruktur-Neustart oder Wiederaufbau: gleiche Version nach Boot; nach Instanzersatz Outputs aktualisieren und dieselben freigegebenen Assets erneut bereitstellen. Solche destruktiven Experimente erfolgen ausschließlich in einer dafür vorgesehenen Testumgebung.
+
+Ein blockierender Fehler ist insbesondere ein nicht spielbarer Kandidat, falsche Version oder Prüfsumme, verlorene Umgebungskonfiguration, fehlgeschlagener Pflichtlauf oder ein sicherheitsrelevanter Befund. Fehlende Testergebnisse gelten als nicht bestanden. Ein manueller Reviewer darf ein rotes Pflichtgate nicht durch bloßes Bestätigen ersetzen.
+
+### Promotion-Protokoll und Freigabe
+
+Für jede Promotion werden Quellcommit, Release-/Komponenten-Tags, SHA-256-Digests, Ausgangs-/Zielumgebung, tatsächlicher Vorher-/Nachher-Stand, CI-/Deploy-/Testlinks, Zeitpunkt und freigebende Person festgehalten. Bei Fehlern gehören Fehlerursache, letzter guter Stand und Rollback-Ergebnis dazu. Ein neuer Build oder eine Veränderung der Assets hebt frühere Freigaben auf; Staging und Prod erhalten immer dieselben bereits geprüften Bytes.
+
+In der heutigen Implementierung sind `build/deployment/result.json`, `build/web-evidence/browser.json`, Screenshots und die Workflow-Artefakte vorhandene Teilnachweise. Ein vollständiges umgebungsbezogenes Promotion-Protokoll und technisch erzwungene Reviewer-Gates sind Zielanforderungen, keine bereits bestandenen Tests. Historische Lab-Abnahmen sind in [docs/auftragsstatus.md](docs/auftragsstatus.md) verlinkt.
+
 ## Lokal ausführen
 
 JDK 25 muss verfügbar sein. Die Java-Toolchain bleibt auf Version 25.
