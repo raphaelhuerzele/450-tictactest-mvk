@@ -1,5 +1,7 @@
 # Abgleich mit den drei Webapp-Aufträgen
 
+Dieser Bericht betrifft die früheren Webapp-Aufträge. Der neuere Stand zu **324-1, 324-2 und 450-1** wird separat in [environments-evidence.md](environments-evidence.md) dokumentiert; deren verbindliches Konzept steht in [environments.md](environments.md).
+
 Prüfstand: 25.11.2026. Grundlage sind die drei HTML-Aufträge, Version `261103-71bf6d91` vom 03.11.2026. Historische Cloud-Nachweise vom 04.11.2026 stehen in [webapp-nachweise.md](webapp-nachweise.md). Sie sind keine aktuelle Erreichbarkeitsprüfung.
 
 Die technische Umsetzung der drei Pflichtaufträge ist abgeschlossen und veröffentlicht. Nach dem Kurswechsel wurde die Anwendung im neuen Learner Lab wiederhergestellt. Der aktuelle erfolgreiche Deployment- und Browsernachweis ist [Lauf 45563031258](https://github.com/raphaelhuerzele/450-tictactest-mvk/actions/runs/45563031258). Aktuelle Anwendung: <http://35.171.13.1/>. Erreichbarkeit setzt eine aktive Lab-Instanz voraus; lokale Schul-Netzfilter können den Zugriff blockieren.

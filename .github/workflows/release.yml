@@ -96,5 +96,6 @@ jobs:
     needs: release
     uses: ./.github/workflows/deploy.yml
     with:
+      target_environment: staging
       release_tag: ${{ needs.release.outputs.tag }}
     secrets: inherit

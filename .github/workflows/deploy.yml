@@ -3,6 +3,9 @@ name: Deploy released TicTacTest
 on:
   workflow_call:
     inputs:
+      target_environment:
+        default: staging
+        type: string
       release_tag:
         required: true
         type: string
@@ -15,6 +18,12 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      target_environment:
+        description: 'Explicit deployment target (prod bootstrap is manual; promotion follows in assignment 324-3)'
+        type: choice
+        options: [staging, prod]
+        default: staging
+        required: true
       release_tag:
         description: 'Published release to redeploy, e.g. v1.1.0 (both components)'
         required: true
@@ -26,16 +35,25 @@ permissions:
 # A release made by GITHUB_TOKEN does not trigger a release-event workflow.
 # The release workflow therefore calls this reusable workflow explicitly.
 concurrency:
-  group: tictactest-lab-deployment
+  group: tictactest-${{ inputs.target_environment || 'staging' }}-deployment
   cancel-in-progress: false
 
 jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || vars.AWS_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    environment: lab
+    environment:
+      name: ${{ inputs.target_environment || 'staging' }}
+      url: ${{ vars.FRONTEND_URL }}
     timeout-minutes: 12
     steps:
+      - name: Validate deployment target
+        env:
+          TARGET: ${{ inputs.target_environment || 'staging' }}
+          CONFIGURED_TARGET: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
+        run: |
+          case "$TARGET" in staging|prod) ;; *) echo 'Invalid deployment environment' >&2; exit 1;; esac
+          test "$CONFIGURED_TARGET" = "$TARGET"
       - uses: actions/checkout@v7
         with:
           ref: main
@@ -52,6 +70,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
           AWS_REGION: ${{ vars.AWS_REGION }}
+          DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
           INSTANCE_ID: ${{ vars.INSTANCE_ID }}
           BACKEND_VERSION_URL: ${{ vars.BACKEND_VERSION_URL }}
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}

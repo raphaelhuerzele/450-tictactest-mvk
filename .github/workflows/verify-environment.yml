@@ -1,0 +1,53 @@
+name: Verify existing environment (no deployment)
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        required: true
+        type: choice
+        options: [staging, prod]
+      expected_version:
+        description: Expected frontend/backend version
+        required: true
+        type: string
+        default: '1.1.3'
+      observe_seconds:
+        description: Optional low-frequency availability observation during staging rebuild
+        type: choice
+        options: ['0', '300', '600']
+        default: '0'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.target_environment }}
+      url: ${{ vars.FRONTEND_URL }}
+    timeout-minutes: 15
+    env:
+      FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      EXPECTED_VERSION: ${{ inputs.expected_version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Observe availability without changing the environment
+        if: inputs.observe_seconds != '0'
+        env:
+          OBSERVE_SECONDS: ${{ inputs.observe_seconds }}
+        run: node scripts/web/isolation-monitor.mjs
+      - name: Verify browser gameplay and both exact versions
+        run: |
+          npm install --prefix .tools/browser --no-save --package-lock=false playwright@1.64.1
+          node .tools/browser/node_modules/playwright/cli.js install --with-deps chromium
+          node scripts/web/browser-check.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: environment-verification
+          path: |
+            build/web-evidence/
+            build/isolation-evidence/
+          if-no-files-found: warn

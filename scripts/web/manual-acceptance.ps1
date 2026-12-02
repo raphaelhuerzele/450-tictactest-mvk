@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][ValidatePattern('^v\d+\.\d+\.\d+$')][string]$ReleaseA,
     [Parameter(Mandatory)][ValidatePattern('^v\d+\.\d+\.\d+$')][string]$ReleaseB,
-    [string]$AwsProfile = 'lab',
+    [ValidateSet('staging', 'prod')][string]$Environment = 'staging',
+    [string]$AwsProfile = 'default',
     [string]$Tofu = 'tofu',
     [switch]$StartStoppedInstance
 )
@@ -28,6 +29,7 @@ try {
     Invoke-Checked 'gh' @('auth', 'status')
     $null = Invoke-Checked 'aws' @('sts', 'get-caller-identity', '--output', 'json')
     $outputs = (Invoke-Checked $Tofu @('-chdir=infra', 'output', '-json')) | ConvertFrom-Json
+    if ($outputs.deployment_environment.value -ne $Environment) { throw 'Select the matching environment workspace before starting acceptance.' }
     $env:AWS_REGION = $outputs.aws_region.value
     $env:INSTANCE_ID = $outputs.instance_id.value
     $env:BACKEND_VERSION_URL = $outputs.backend_version_url.value
@@ -62,7 +64,7 @@ try {
         Invoke-Checked 'node' @('scripts/web/browser-check.mjs')
         $currentId = Invoke-Checked $Tofu @('-chdir=infra', 'output', '-raw', 'instance_id')
         if ($currentId -ne $env:INSTANCE_ID) { throw 'Instance ID changed during application deployment.' }
-        $plan = & $Tofu -chdir=infra plan -detailed-exitcode -no-color -input=false 2>&1
+        $plan = & $Tofu '-chdir=infra' plan -detailed-exitcode -no-color -input=false "-var-file=environments/$Environment.tfvars.example" 2>&1
         $planExit = $LASTEXITCODE
         $plan | Set-Content -Encoding utf8 (Join-Path $evidenceDirectory "$tag-plan.txt")
         if ($planExit -ne 0) { throw "OpenTofu plan returned $planExit; inspect the saved plan. No apply was performed." }

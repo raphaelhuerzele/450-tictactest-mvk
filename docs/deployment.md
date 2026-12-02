@@ -1,5 +1,28 @@
 # TicTacTest: Infrastruktur und Release-Deployment
 
+## Staging und Prod (Auftrag 324-2)
+
+Seit dem Environment-Umbau ist [docs/environments.md](environments.md) das verbindliche Konzept: dev bleibt lokal, der bisherige account-qualifizierte lab-Workspace wird staging und prod bekommt `prod-<Konto>` als getrennten State. GitHub verwendet `staging` und `prod`; `lab` gehört zu historischen Nachweisen. Ressourcen werden nur einmal in `infra/` beschrieben. Der anfängliche Staging-Umbenennungsplan darf keine Instanz/EIP ersetzen. Konkrete Ergebnisse stehen in [environments-evidence.md](environments-evidence.md).
+
+Alle Infrastrukturaktionen werden mit explizitem Ziel und geprüftem Konto ausgeführt. Beispiel (Konto nach STS kontrollieren):
+
+```powershell
+aws sts get-caller-identity
+powershell -NoProfile -File scripts/infra/environment.ps1 -Environment staging -AccountId 912178736500 -Action plan -Tofu .tools/tofu/tofu.exe
+# Gespeicherten Plan prüfen, dann:
+powershell -NoProfile -File scripts/infra/environment.ps1 -Environment staging -AccountId 912178736500 -Action apply -Tofu .tools/tofu/tofu.exe
+.tools/tofu/tofu.exe -chdir=infra output -json | Set-Content -Encoding utf8 .tools/staging-outputs.json
+node scripts/web/configure-github.mjs .tools/staging-outputs.json staging
+# Dieselben Schritte für prod mit -Environment prod und .tools/prod-outputs.json.
+node scripts/web/sync-lab-secrets.mjs default repository
+```
+
+Der Helfer verwendet die versionierten Parameterdateien `infra/environments/{staging,prod}.tfvars.example` zusätzlich zur lokalen Root-tfvars mit AMI/Region. Er wählt das passende Workspace, sichert bestehende States lokal und bindet gespeicherte Pläne an Konto/Ziel. Direkte Root-Kommandos ohne die richtige Parameterdatei können die falsche Umgebungskonfiguration planen. `destroy` behält die interaktive OpenTofu-Zielbestätigung; es ist kein Deployment-Schritt.
+
+Nach jedem Apply müssen alle Output-Variables der betroffenen GitHub-Environment aktualisiert werden. Der Konfigurationshelfer verlangt den Zielnamen als zweites Argument, prüft ihn gegen `deployment_environment` und überträgt vorab validierte Werte einzeln. Bei API-Fehlern ist der vollständige Aufruf zu wiederholen; mehrere API-Schreibvorgänge sind keine Transaktion. Nach Destroy/Apply ändern sich typischerweise Instanz-ID und IP und damit alle drei URLs, die Region/Umgebungsnamen können gleich bleiben.
+
+Die gemeinsame Workflow-Implementierung hat einen `target_environment`-Input (staging/prod). Der Release-Workflow setzt ausdrücklich staging. Ein manueller Dispatch auf prod ist für den Bootstrap in 324-2 möglich; geregelte Promotion/Reviewer und das Ablehnungsregister folgen in 324-3. Die Concurrency-Gruppe ist pro Umgebung getrennt. Der Info-Workflow zeigt nur Output-Variables und bindet niemals AWS-Secrets in seine Schritte ein.
+
 ## Architektur und Entscheidung im Learner Lab
 
 ```mermaid
@@ -33,15 +56,15 @@ Bei einem Wechsel des AWS-Kontos muss ein eigener State verwendet werden. Seit d
 Voraussetzungen: aktives Lab, gültiges AWS-Profil, Default-VPC mit öffentlichen Default-Subnetzen, `LabInstanceProfile`, AWS CLI, OpenTofu >=1.10, gh und Node 22+. Für den wiederholbaren AMI-Stand wird die ID einmal aufgelöst und lokal festgehalten:
 
 ```powershell
-$env:AWS_PROFILE = 'lab' # oder der eingerichtete lokale Profilname
+$env:AWS_PROFILE = 'default' # oder der eingerichtete lokale Profilname
 $env:AWS_DEFAULT_REGION = 'us-east-1'
 aws sts get-caller-identity
 aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 --query Parameter.Value --output text
 Copy-Item infra/terraform.tfvars.example infra/terraform.tfvars
 # ami_id in der lokalen Datei durch den tatsächlichen Wert ersetzen.
 tofu -chdir=infra init
-tofu -chdir=infra plan -out=cloud.tfplan
-tofu -chdir=infra apply cloud.tfplan
+powershell -NoProfile -File scripts/infra/environment.ps1 -Environment staging -AccountId 912178736500 -Action plan -Tofu .tools/tofu/tofu.exe
+powershell -NoProfile -File scripts/infra/environment.ps1 -Environment staging -AccountId 912178736500 -Action apply -Tofu .tools/tofu/tofu.exe
 tofu -chdir=infra output -json | Out-File -Encoding utf8 infra/outputs.json
 ```
 
@@ -63,9 +86,9 @@ Für die vollständige Abnahme unter Windows gibt es einen **lokal ausgeführten
 
 ```powershell
 gh auth login -h github.com
-aws sts get-caller-identity --profile lab
+aws sts get-caller-identity --profile default
 npm install --prefix .tools/browser --no-save --package-lock=false playwright-core@1.64.1
-powershell -NoProfile -File scripts/web/manual-acceptance.ps1 -ReleaseA v1.1.0 -ReleaseB v1.1.3 -AwsProfile lab -Tofu .tools/tofu/tofu.exe -StartStoppedInstance
+powershell -NoProfile -File scripts/web/manual-acceptance.ps1 -ReleaseA v1.1.0 -ReleaseB v1.1.3 -AwsProfile default -Environment staging -Tofu .tools/tofu/tofu.exe -StartStoppedInstance
 ```
 
 `-StartStoppedInstance` startet bei Bedarf ausschließlich die vorhandene EC2 aus dem State. Ohne diese Option bricht der Ablauf bei einer gestoppten Instanz ab. Das ist ein ausdrücklich manueller Lab-Wiederanlauf, kein automatischer Start der AWS-Lab-Session. Nach dem EC2-Boot starten nginx und der gespeicherte Spieldienst über systemd.
@@ -79,7 +102,7 @@ Ergebnisse werden je Lauf in `build/manual-acceptance/<Zeitstempel>/` abgelegt: 
 Die manuellen Schritte verwenden denselben geprüften Deploy-Client, werden aber lokal aufgerufen. Er lädt Assets aus GitHub und gibt über SSM den Installationsauftrag. Keine Infrastruktur wird neu erstellt:
 
 ```bash
-export AWS_PROFILE=lab
+export AWS_PROFILE=default
 export AWS_REGION="$(tofu -chdir=infra output -raw aws_region)"
 export INSTANCE_ID="$(tofu -chdir=infra output -raw instance_id)"
 export BACKEND_VERSION_URL="$(tofu -chdir=infra output -raw backend_version_url)"
@@ -89,24 +112,27 @@ curl --fail "$BACKEND_VERSION_URL"
 curl --fail "$FRONTEND_URL/frontend-version.txt"
 ```
 
-Nach Veröffentlichung von B denselben Aufruf mit dessen Tag wiederholen. Instanz-ID vorher/nachher vergleichen und `tofu -chdir=infra plan -detailed-exitcode` ausführen: Exit 0 bedeutet keine Änderungen, 2 bedeutet Änderungen, 1 einen Fehler. Tatsächliche Ergebnisse und Workflow-Links werden in [webapp-nachweise.md](webapp-nachweise.md) dokumentiert.
+Nach Veröffentlichung von B denselben Aufruf mit dessen Tag wiederholen. Instanz-ID vorher/nachher vergleichen und im explizit ausgewählten Ziel-Workspace `tofu -chdir=infra plan -var-file=environments/staging.tfvars.example -detailed-exitcode` ausführen (für prod dessen Datei wählen): Exit 0 bedeutet keine Änderungen, 2 bedeutet Änderungen, 1 einen Fehler. Frühere Ergebnisse stehen in [webapp-nachweise.md](webapp-nachweise.md), die neuen Environment-Abnahmen in [environments-evidence.md](environments-evidence.md).
 
 ## Secrets-Konzept
 
 | Wert | Ablage | Zweck |
 | --- | --- | --- |
-| AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN | GitHub Environment `lab`, Secrets | Zusammengehörige temporäre Lab-Credentials |
-| AWS_REGION, INSTANCE_ID, BACKEND_VERSION_URL, FRONTEND_URL | Environment `lab`, Variables | Nicht geheime OpenTofu-Outputs |
+| AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN | Repository-Secrets | Gemeinsame temporäre Lab-Credentials für beide Ziele im selben AWS-Konto |
+| DEPLOYMENT_ENVIRONMENT, AWS_REGION, INSTANCE_ID, FRONTEND_URL, TERMINAL_URL, BACKEND_VERSION_URL | Environments `staging` und `prod`, Variables | Gleich benannte, nicht geheime OpenTofu-Outputs mit unterschiedlichen Zielwerten |
 | AWS_DEPLOY_ENABLED=true | Repository Variable | Aktiviert automatische Release-Deployments nach vollständiger Einrichtung |
 | GITHUB_TOKEN | Von Actions pro Job bereitgestellt | Lesen der Release-Assets; nicht auf der Instanz gespeichert |
 
 ```bash
-node scripts/web/configure-github.mjs infra/outputs.json
-node scripts/web/sync-lab-secrets.mjs lab
+node scripts/web/configure-github.mjs .tools/staging-outputs.json staging
+node scripts/web/configure-github.mjs .tools/prod-outputs.json prod
+node scripts/web/sync-lab-secrets.mjs default repository
 gh variable set AWS_DEPLOY_ENABLED --body true --repo raphaelhuerzele/450-tictactest-mvk
 ```
 
 Der Refresh-Helfer prüft das lokale Profil, hält exportierte Credentials nur im Prozessspeicher und übergibt sie per stdin an gh. Nach jeder Lab-Session alle drei Werte gemeinsam erneuern. Ungültige Credentials lassen den Deploy-Client vor jeder Änderung mit verständlichem Fehler abbrechen. Danach denselben veröffentlichten Release manuell erneut deployen; kein Neubau ist nötig.
+
+Gleichnamige Environment-Secrets/-Variables übersteuern Repository-Werte. Deshalb werden auf staging/prod keine Kopien der gemeinsamen AWS-Credentials gehalten; sonst könnte ein alter Environment-Token den erneuerten Repository-Token verdecken. Die alte GitHub-Environment `lab` kann für historische Deployment-Links erhalten bleiben, wird aber nicht mehr als Ziel verwendet. Falls künftig verschiedene Konten/SSH-Zugänge nötig sind, gehören deren Credentials ausschließlich ins jeweilige Environment; wir verwenden heute SSM ohne gespeicherte SSH-Schlüssel. Niemals nach GitHub: lokale State-/Plan-/tfvars-Dateien, vollständige Credentials-Dateien oder nicht benötigte private Schlüssel.
 
 Der manuell startbare Workflow `deployment-auth-check.yml` prüft diesen Fehlerpfad, ohne gespeicherte Secrets zu verändern: Nur im Negativtest-Schritt ersetzt ein absichtlich ungültiger Test-Session-Token den echten Token. Der Deploy-Client muss vor jeder App-Änderung abbrechen. Danach prüft STS die ursprünglichen gültigen Secrets und der reguläre Deploy-Workflow installiert den angegebenen Release samt Browser-Abnahme. Das testet die Reaktion auf eine abgewiesene Sitzung; einen echten zeitlichen Ablauf oder die Erneuerung nach einem Lab-Sessionwechsel ersetzt es nicht.
 
@@ -155,9 +181,9 @@ Frontend: Commit → CI → main → Release-Tag → Frontend-ZIP → SSM → Do
 
 Automatisch sind Tests, Build, Artefaktveröffentlichung, Änderungserkennung und ausgewählte Deployments samt Prüfungen. Manuell bleiben Infrastrukturplan/-apply, Lab-Start, Credential-Refresh und bewusster Rollback.
 
-Für dev/staging/prod würde derselbe Infrastrukturcode mit getrennten States, Instanzen, Adressen und GitHub Environments verwendet. Gleich bleiben Artefaktvertrag und Architektur, unterschiedlich sind Größe, Region, Domain/TLS, Zugang und Freigaben. Ein Modul mit je eigenen Variablen/State-Schlüsseln vermeidet dreifache Codekopien.
+Dev bleibt lokal. Staging und prod verwenden denselben Infrastrukturcode mit getrennten States, Instanzen, Adressen und GitHub Environments. Die verbindliche Matrix und die umgesetzten gegenüber konzeptionellen Anforderungen stehen in [environments.md](environments.md).
 
-Promotion reicht dieselben unveränderten Artefakte weiter, statt pro Umgebung neu zu bauen. Dev kann nach Release automatisch folgen; staging nach Integrations-/Browser-Tests; prod nach weiteren fachlichen/Sicherheitsprüfungen und manueller Freigabe durch Required Reviewers einer GitHub Environment. Die Produktionsrolle wird auf dieses Environment begrenzt.
+Ein Release reicht unveränderte Artefakte nach staging weiter, statt pro Umgebung neu zu bauen. Die spätere Promotion nach prod wird in Auftrag 324-3 anhand des [Quality-Gate-Kapitels](quality-gates.md) umgesetzt. Prod erhält in 324-2 einen manuellen technischen Bootstrap; Reviewer-Regeln und Ablehnungsregister sind noch nicht implementiert.
 
 Sind Umgebungen unterschiedlich aktuell, muss die Änderungserkennung deren tatsächlich deployte Backend-/Frontend-Tags separat speichern und gegen das Ziel vergleichen. Unser globaler vorheriger Release setzt eine fortlaufend aktualisierte Lab-Umgebung voraus. Nach einem ausgelassenen/fehlgeschlagenen Deployment, Rollback oder Wiederaufbau beide Komponenten gezielt mit `--force` installieren. Eine persistierte Komponenten-Historie je Umgebung wäre die nächste Ausbaustufe.
 

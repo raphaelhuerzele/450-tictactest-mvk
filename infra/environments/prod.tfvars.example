@@ -1,0 +1,3 @@
+# Same resource definitions as staging, but a separate account-qualified workspace/state.
+environment            = "prod"
+legacy_resource_prefix = null

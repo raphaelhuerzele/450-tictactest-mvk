@@ -1,0 +1,4 @@
+# Passed explicitly by scripts/infra/environment.ps1. AMI/region remain in local root tfvars.
+environment            = "staging"
+# Preserve the existing lab security-group name to avoid replacing the running instance.
+legacy_resource_prefix = "lab"

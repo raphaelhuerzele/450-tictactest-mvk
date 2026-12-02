@@ -1,6 +1,8 @@
 data "aws_vpc" "default" {
   default = true
 }
+data "aws_caller_identity" "current" {}
+
 data "aws_ec2_instance_type_offerings" "game" {
   filter {
     name   = "instance-type"
@@ -27,7 +29,7 @@ data "aws_iam_instance_profile" "lab" {
   name = var.instance_profile_name
 }
 resource "aws_security_group" "game" {
-  name_prefix = "tictactest-${var.environment}-"
+  name_prefix = "tictactest-${coalesce(var.legacy_resource_prefix, var.environment)}-"
   description = "HTTP game only; management through SSM, no SSH or public ttyd port"
   vpc_id      = data.aws_vpc.default.id
 }

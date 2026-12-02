@@ -1,6 +1,8 @@
 // Credentials stay in process memory and reach gh only through stdin.
 import { execFileSync } from 'node:child_process';
-const profile = process.argv[2] ?? 'lab';
+const profile = process.argv[2] ?? 'default';
+const scope = process.argv[3] ?? 'repository';
+if (!['repository', 'staging', 'prod', 'lab'].includes(scope)) throw new Error('Invalid secret scope.');
 const repository = process.env.GITHUB_REPOSITORY ?? 'raphaelhuerzele/450-tictactest-mvk';
 const capture = (command, args) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 try { capture('aws', ['sts', 'get-caller-identity', '--profile', profile]); }
@@ -13,8 +15,8 @@ for (const [name, value] of Object.entries({
   AWS_SESSION_TOKEN: credentials.SessionToken
 })) {
   try {
-    execFileSync('gh', ['secret', 'set', name, '--env', 'lab', '--repo', repository],
+    execFileSync('gh', ['secret', 'set', name, ...(scope === 'repository' ? [] : ['--env', scope]), '--repo', repository],
       { input: value, encoding: 'utf8', stdio: ['pipe', 'ignore', 'pipe'] });
   } catch { throw new Error(`Could not update ${name}. Retry the complete refresh; credential values were not printed.`); }
 }
-console.log('All three Lab environment secrets updated; no credential values logged.');
+console.log(`All three Lab secrets updated in ${scope}; no credential values logged.`);

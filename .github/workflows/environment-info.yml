@@ -1,0 +1,31 @@
+name: Show deployment environment variables
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: Environment to inspect (no secrets)
+        required: true
+        type: choice
+        options: [staging, prod]
+permissions:
+  contents: read
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.target_environment }}
+      url: ${{ vars.FRONTEND_URL }}
+    steps:
+      - name: Show non-secret outputs
+        env:
+          TARGET: ${{ inputs.target_environment }}
+          DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          INSTANCE_ID: ${{ vars.INSTANCE_ID }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          TERMINAL_URL: ${{ vars.TERMINAL_URL }}
+          BACKEND_VERSION_URL: ${{ vars.BACKEND_VERSION_URL }}
+        run: |
+          test "$TARGET" = "$DEPLOYMENT_ENVIRONMENT"
+          printf 'environment=%s\nregion=%s\ninstance=%s\nfrontend=%s\nterminal=%s\nversion=%s\n' \
+            "$TARGET" "$AWS_REGION" "$INSTANCE_ID" "$FRONTEND_URL" "$TERMINAL_URL" "$BACKEND_VERSION_URL"

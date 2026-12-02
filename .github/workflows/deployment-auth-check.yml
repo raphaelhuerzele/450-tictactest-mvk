@@ -14,7 +14,7 @@ permissions:
 jobs:
   authentication:
     runs-on: ubuntu-latest
-    environment: lab
+    environment: staging
     timeout-minutes: 3
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

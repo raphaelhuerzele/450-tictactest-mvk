@@ -30,6 +30,15 @@ variable "instance_profile_name" {
   type    = string
   default = "LabInstanceProfile"
 }
+variable "legacy_resource_prefix" {
+  type        = string
+  default     = null
+  description = "Keep the existing security-group name prefix when adopting lab as staging; names are not an environment boundary."
+  validation {
+    condition     = var.legacy_resource_prefix == null ? true : can(regex("^[a-z][a-z0-9-]{0,15}$", var.legacy_resource_prefix))
+    error_message = "Use a short lowercase legacy prefix or null."
+  }
+}
 variable "http_cidrs" {
   type        = set(string)
   default     = ["0.0.0.0/0"]
