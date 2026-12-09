@@ -19,6 +19,8 @@ test('unassessed, rejected and stale releases fail closed, including manual path
 });
 test('human acceptance cannot be replaced by technical green tests', () => {
   for (const change of [{ independentReviewer: 'owner' }, { openHighOrCritical: 1 },
+    { independentReviewer: 'OWNER' },
+    { uat: { productOwnerAccepted: true, newParticipants: ['',null,'C'], blockers: 0 } },
     { uat: { productOwnerAccepted: true, newParticipants: ['A','A','C'], blockers: 0 } },
     { regressionAndRollbackPassed: false }]) {
     assert.throws(() => validateCandidate({ ...candidate(), ...change }, 'v1.2.0', { now }));

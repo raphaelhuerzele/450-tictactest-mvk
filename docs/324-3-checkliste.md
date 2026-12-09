@@ -45,7 +45,7 @@ Diese Tabelle trennt ausgeführte lokale Prüfungen von noch fehlenden echten Re
 | --- | --- | --- | --- |
 | 1 Normale Promotion | je Backend/Frontend 1.1.4, am 09.12.2026 über SSM bestätigt | identisches Artefaktpaar/Digests und vollständige Gate-Prüfung | offen: neuer Release, echte UAT, unabhängige Freigabe und Prod-Run |
 | 2 Ablehnung und Überspringen | unverändert | rejected und unbekannt gesperrt; Delta gegen tatsächlichen Prod-Basisstand | offen: zwei neue Releases mit echten Abnahmeprotokollen aus 450-2 |
-| 3 Fehlgeschlagenes Gate | unverändert | falsche Smoke-/Frontend-Version erzeugt Fehler; Promotion mit rotem Report wird verweigert | geplanter lesender Live-Workflow mit bewusst falscher Erwartung; kein behaupteter Deployment-Lauf |
+| 3 Fehlgeschlagenes Gate | unverändert | falsche Smoke-/Frontend-Version erzeugt Fehler; Promotion mit rotem Report wird verweigert | [Live-Smoke absichtlich rot](https://github.com/raphaelhuerzele/450-tictactest-mvk/actions/runs/48285222294), Erwartung 0.0.0 statt 1.1.4; kein behaupteter Deployment-Lauf |
 | 4 Hotfix | unverändert | isolierte Basis-/Partitionslogik und Regression-Runner implementiert | offen: tatsächlicher Fehler, neue Regression, Hotfix-Release, Freigabe und Rückführung |
 | 5 Rollback | unverändert | nur bekannt gutes Ziel mit frischer Incident-Freigabe erlaubt | offen: vorher tatsächlich freigegebenes Prod-Ziel, G5 und 5-Minuten-Nachtest |
 
@@ -65,3 +65,15 @@ Die PDF ist eine Aufgabenbeschreibung, keine Erlaubnis, menschliche Freigaben od
 Aktuelle Baseline: Beide Umgebungen laufen mit Backend/Frontend 1.1.4, beide Dienste aktiv. Die tatsächlichen JAR- und Frontend-Archiv-Prüfsummen sind identisch. Belege: [staging](evidence/324-3/baseline-staging.json) und [prod](evidence/324-3/baseline-prod.json). Das ist eine aktuelle Bestandsaufnahme, kein neu ausgeführter Promotion-Fall.
 
 Für den historischen Hotfix-Vergleichsfehler wurde der neue Regressionstest tatsächlich gegen die alte Funktion aus Commit 6ee11ca ausgeführt: [vorher rot](evidence/324-3/hotfix-regression-before.txt), [nachher grün](evidence/324-3/hotfix-regression-after.txt). Das belegt eine lokale Fehlerkorrektur, keinen behaupteten Hotfix-Deploy auf prod.
+
+## Echte GitHub-Läufe am 09.12.2026
+
+- [CI mit vollständigen Quality Gates erfolgreich](https://github.com/raphaelhuerzele/450-tictactest-mvk/actions/runs/48285078771).
+- [Staging live: HTTP-Smoke, fünf JUnit-Umgebungsprüfungen und Playwright erfolgreich](https://github.com/raphaelhuerzele/450-tictactest-mvk/actions/runs/48285491678). Backend/Frontend 1.1.4, vier Sitzungen, vollständige Partie, Fehleingabe und Neustart belegt.
+- [Absichtlich roter Live-Smoke](https://github.com/raphaelhuerzele/450-tictactest-mvk/actions/runs/48285222294): falsche Versionsanforderung 0.0.0; Folgeschritte übersprungen, keine Änderung an der Umgebung.
+- Der erste positive Live-Versuch meldete einen tatsächlichen Connection Reset beim Java-Terminalabruf. Die Prüfsonde nutzt jetzt explizit HTTP/1.1 statt eines h2c-Upgrades; der Wiederholungslauf besteht. Das ist ein behobener Testclient-Befund, keine unterdrückte Assertion.
+- [Draft-PR #11](https://github.com/raphaelhuerzele/450-tictactest-mvk/pull/11) enthält die Implementierung. Er wird nicht als unabhängig reviewed oder auf main aktiviert ausgegeben.
+
+Raw-Nachweise: [Run-Metadaten](evidence/324-3/github-runs.json), [JUnit live](evidence/324-3/live-staging-positive.xml), [Smoke live](evidence/324-3/live-staging-smoke.json), [Browser live](evidence/324-3/live-staging-browser.json), [negativer Smoke live](evidence/324-3/live-staging-negative-smoke.json).
+
+Die noch fehlenden vier weiteren bzw. vollständig kombinierten Deployment-Szenarien bleiben offen: Eine erfolgreiche lesende Prüfung des Bestands ersetzt keinen neuen, menschlich abgenommenen Release, Hotfix oder Rollback. Für den vollständigen Abschluss werden die bereits im Testkonzept verlangten drei UAT-Personen, PO-Bestätigung und unabhängige Freigaben benötigt. Die gültige AWS-Anmeldung ist inzwischen vorhanden und nicht mehr der Blocker.

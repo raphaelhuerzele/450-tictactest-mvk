@@ -1,0 +1,10 @@
+{
+  "browser": "156.0.8078.4",
+  "checkedAt": "2026-12-09T10:52:37.290Z",
+  "frontendVersion": "1.1.4",
+  "backendVersion": "1.1.4",
+  "simultaneousGames": 4,
+  "completeGame": "CROSS wins",
+  "invalidInput": "NumberFormatException ends the game; no shell follows",
+  "restart": "New game started through iframe reload"
+}

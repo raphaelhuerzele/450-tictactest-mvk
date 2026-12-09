@@ -111,7 +111,8 @@ jobs:
           path: |
             build/reports/
             build/test-results/
-            build/hotfix/
+            build/hotfix/*.log
+            build/hotfix/result.json
 
   deploy:
     needs: release

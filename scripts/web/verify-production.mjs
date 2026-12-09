@@ -15,6 +15,12 @@ export function verifyProduction(tag, rollback = false) {
   const registry = api('contents/ops/approvals.json?ref=main');
   const record = JSON.parse(Buffer.from(registry.content,'base64').toString('utf8')).candidates?.[tag];
   validateCandidate(record,tag,{ rollback });
+  const protection = api('environments/prod');
+  const reviewers = protection.protection_rules.find(rule => rule.type === 'required_reviewers');
+  assert.equal(reviewers?.prevent_self_review,true,'Production self-review must stay disabled');
+  assert.equal(protection.can_admins_bypass,false,'Production admin bypass must stay disabled');
+  const reviewer = rollback ? record.rollback.independentReviewer : record.independentReviewer;
+  assert.ok(reviewers.reviewers.some(entry => entry.reviewer.login === reviewer),'Approval must name the configured independent reviewer');
   const release = api(`releases/tags/${tag}`);
   assert.equal(release.draft,false);
   assert.equal(release.prerelease,false);
@@ -28,6 +34,15 @@ export function verifyProduction(tag, rollback = false) {
   const runId = rollback ? record.prodRunId : record.stagingRunId;
   const workflow = api(`actions/runs/${runId}`);
   assert.equal(workflow.conclusion,'success','Successful evidence run required');
+  if (rollback) {
+    assert.equal(workflow.path,'.github/workflows/deploy.yml');
+    assert.equal(workflow.head_branch,'main','Rollback proof must originate from the trusted control workflow');
+  } else if (workflow.path === '.github/workflows/release.yml') {
+    assert.equal(workflow.head_sha,record.sourceCommit);
+  } else {
+    assert.equal(workflow.path,'.github/workflows/deploy.yml');
+    assert.equal(workflow.head_branch,'main','Staging proof must originate from the trusted control workflow');
+  }
   const dir = mkdtempSync(join(tmpdir(),'tictactest-gate-'));
   run(['run','download',String(runId),'--repo',repo,'--name',`deployment-evidence-${rollback ? 'prod' : 'staging'}-${runId}`,'--dir',dir]);
   const evidence = JSON.parse(readFileSync(join(dir,'deployment/result.json'),'utf8'));

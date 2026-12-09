@@ -17,7 +17,9 @@ export function validateCandidate(record, tag, { now = Date.now(), rollback = fa
   const approved = Date.parse(decision.approvedAt);
   assert.ok(Number.isFinite(approved) && approved <= now && now - approved <= 48 * 3600_000, 'Approval expired or invalid');
   assert.ok(decision.releaseOwner && decision.independentReviewer
-    && decision.releaseOwner !== decision.independentReviewer, 'Independent second approval required');
+    && decision.releaseOwner.toLowerCase() !== decision.independentReviewer.toLowerCase(), 'Independent second approval required');
+  assert.match(decision.releaseOwner,/^[A-Za-z0-9-]+$/);
+  assert.match(decision.independentReviewer,/^[A-Za-z0-9-]+$/);
   assert.match(decision.reportUrl ?? '', /^https:\/\/github\.com\//);
   if (rollback) {
     assert.equal(record.previouslyGoodOnProd, true, 'Rollback must target previously successful production');
@@ -31,6 +33,7 @@ export function validateCandidate(record, tag, { now = Date.now(), rollback = fa
     assert.equal(record.openHighOrCritical, 0, 'High/critical defects block production');
     assert.equal(record.uat?.productOwnerAccepted, true, 'Product owner acceptance required');
     assert.ok(new Set(record.uat?.newParticipants ?? []).size >= 3, 'Three different new UAT participants required');
+    assert.ok(record.uat.newParticipants.every(person => typeof person === 'string' && person.trim()),'UAT participant identities must be nonempty');
     assert.equal(record.uat?.blockers, 0, 'UAT blocker prevents promotion');
     assert.ok(record.configurationSha256?.match(/^[a-f0-9]{64}$/), 'Configuration fingerprint required');
     assert.ok(record.prodConfigurationSha256?.match(/^[a-f0-9]{64}$/), 'Approved production configuration required');
