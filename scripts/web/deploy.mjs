@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { changedPaths } from './changes.mjs';
 import { deploymentSelection } from './promotion-policy.mjs';
 import { verifyProduction } from './verify-production.mjs';
+import { configurationDigest } from './environment-config.mjs';
 
 const tag = process.argv[2];
 if (!/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag ?? '')) throw new Error('Use a stable published tag vX.Y.Z');
@@ -22,9 +23,7 @@ const json = (command, args) => JSON.parse(run(command, args));
 for (const name of ['AWS_REGION', 'INSTANCE_ID', 'BACKEND_VERSION_URL', 'FRONTEND_URL', 'TERMINAL_URL']) {
   if (!process.env[name]) throw new Error(`Missing deployment variable ${name}; use OpenTofu outputs.`);
 }
-const configurationSha256 = createHash('sha256').update(JSON.stringify(Object.fromEntries(
-  ['DEPLOYMENT_ENVIRONMENT','AWS_REGION','INSTANCE_ID','FRONTEND_URL','TERMINAL_URL','BACKEND_VERSION_URL']
-    .map(name => [name,process.env[name]])))).digest('hex');
+const configurationSha256 = configurationDigest(process.env);
 if (approval) {
   const approvedConfig = process.argv.includes('--rollback') ? approval.rollback.configurationSha256 : approval.prodConfigurationSha256;
   if (configurationSha256 !== approvedConfig) throw new Error('Production configuration changed since approval');
@@ -98,7 +97,7 @@ async function execute(commands) {
     let result;
     try { result = json('aws', ['ssm', 'get-command-invocation', '--command-id', commandId, '--instance-id', process.env.INSTANCE_ID, '--output', 'json']); }
     catch { await sleep(2000); continue; }
-    if (result.Status === 'Success') return;
+    if (result.Status === 'Success') return result.StandardOutputContent;
     if (['Failed', 'Cancelled', 'TimedOut', 'Cancelling'].includes(result.Status)) {
       console.error(result.StandardOutputContent ?? '');
       console.error(result.StandardErrorContent ?? '');
@@ -108,6 +107,9 @@ async function execute(commands) {
   }
   throw new Error(`SSM command ${commandId} exceeded the deadline.`);
 }
+const configFile = '/etc/tictactest/config.js';
+const runtimeConfigSha256 = (await execute(['set -e', `sha256sum ${configFile}`])).trim().split(/\s+/)[0];
+if (!/^[a-f0-9]{64}$/.test(runtimeConfigSha256)) throw new Error('Unable to read runtime configuration digest');
 if (selection.backend) {
   await install('tictactest-deploy', components.backend);
 }
@@ -117,9 +119,10 @@ if (selection.frontend) {
 await verify(process.env.BACKEND_VERSION_URL,components.backend.tag.slice(1));
 await verify(`${process.env.FRONTEND_URL.replace(/\/$/,'')}/frontend-version.txt`,components.frontend.tag.slice(1));
 await execute(['set -e',
+  `echo '${runtimeConfigSha256}  ${configFile}' | sha256sum --check -`,
   `echo '${components.backend.sha256}  /opt/tictactest/current/game.jar' | sha256sum --check -`,
   `echo '${components.frontend.sha256}  /opt/tictactest/frontend/current/../archive.zip' | sha256sum --check -`]);
 mkdirSync(resolve('build/deployment'), { recursive: true });
-writeFileSync(resolve('build/deployment/result.json'), `${JSON.stringify({ tag,sourceCommit:run('git',['rev-parse',`${tag}^{commit}`]),environment,before:current,components,configurationSha256,
+writeFileSync(resolve('build/deployment/result.json'), `${JSON.stringify({ tag,sourceCommit:run('git',['rev-parse',`${tag}^{commit}`]),environment,before:current,components,configurationSha256,runtimeConfigSha256,
   ...selection, verification: process.argv.includes('--verify-on-instance') ? 'instance-http-via-ssm' : 'public-http', verifiedAt: new Date().toISOString() }, null, 2)}\n`);
 console.log('Selected release components deployed and verified.');

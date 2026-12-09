@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { validateCandidate, validateStagingEvidence, stableTag } from './promotion-policy.mjs';
+import { configurationDigest } from './environment-config.mjs';
 
 export function verifyProduction(tag, rollback = false) {
   assert.ok(stableTag.test(tag));
@@ -21,6 +22,12 @@ export function verifyProduction(tag, rollback = false) {
   assert.equal(protection.can_admins_bypass,false,'Production admin bypass must stay disabled');
   const reviewer = rollback ? record.rollback.independentReviewer : record.independentReviewer;
   assert.ok(reviewers.reviewers.some(entry => entry.reviewer.login === reviewer),'Approval must name the configured independent reviewer');
+  const environmentDigest = name => configurationDigest(Object.fromEntries(
+    api(`environments/${name}/variables`).variables.map(({ name: key, value }) => [key, value])
+  ));
+  const expectedProdDigest = rollback ? record.rollback.configurationSha256 : record.prodConfigurationSha256;
+  assert.equal(environmentDigest('prod'), expectedProdDigest, 'Production target configuration changed');
+  if (!rollback) assert.equal(environmentDigest('staging'), record.configurationSha256, 'Staging target configuration changed');
   const release = api(`releases/tags/${tag}`);
   assert.equal(release.draft,false);
   assert.equal(release.prerelease,false);

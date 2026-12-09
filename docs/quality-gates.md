@@ -22,6 +22,17 @@ Die bestehenden Java-Testfalltabellen im Hauptdokument bleiben gültig und werde
 
 ## Tests pro Ausführungsort
 
+Die JUnit-Umgebungsprüfungen laufen separat mit `gradlew environmentTest` nach dem HTTP-Smoke. Die Konfiguration kommt aus dem gewählten GitHub Environment. Die Tests lesen die öffentliche Seite und deren Konfiguration. Auf prod prüfen sie zusätzlich einen TCP-Verbindungsversuch auf Port 22 und die öffentliche 404-Antwort. Die jeweils fremden Umgebungstests erscheinen als übersprungen im JUnit-Bericht.
+
+| Ziel | Nachweis |
+| --- | --- |
+| TZ-U01 | Terminal- und Versions-URL in `config.js` gehören zum gewählten Host und entsprechen den konfigurierten URLs. |
+| TZ-U02 | Die Laufzeitkonfiguration auf staging setzt einen STAGING-Hinweis. Playwright bestätigt, dass er sichtbar ist. Auf prod prüfen JUnit und Playwright das Fehlen des Hinweises. |
+| TZ-U03 | Der öffentliche TCP-Port 22 ist auf prod vom Prüfrechner aus nicht erreichbar. |
+| TZ-U04 | Die öffentliche 404-Seite und der Server-Header auf prod enthalten keine Stacktraces, internen Pfade, Geheimnisindikatoren oder Serverversion. Sichtbare Java-Fehler in der interaktiven Spielkonsole bleiben eine getrennte Produkteigenschaft der vorhandenen Version. |
+
+Der [rote staging-Lauf](https://github.com/raphaelhuerzele/450-tictactest-mvk/actions/runs/48295340083) hat TZ-U02 bei ansonsten erreichbarer Version 1.1.4 gezielt als Fehler gemeldet. Die Versionsprüfung blieb im vorherigen Smoke-Schritt grün. Interne IAM-Rechte, Trennung der OpenTofu-States, Dienstbenutzende, exakte Java-/ttyd-Versionen und gespeicherte Artefaktbytes lassen sich von aussen nicht zuverlässig nachweisen. Dafür dienen Plan- und State-Reviews, SSM-Prüfungen und SHA-256 auf der Instanz.
+
 | Ort | Teststufen/-arten, bewusst ausgelassene Tests und Grund | Wer / Modus / Werkzeuge | Daten |
 | --- | --- | --- | --- |
 | lokal/dev | Unit, Property, Konsolenintegration, manuelle Browserfunktion; kein verbindlicher Cloud-/IAM-Nachweis, da lokale Laufzeit abweicht | Entwickelnde automatisch mit Gradle/JUnit/Pioneer/QuickTheories; manuell Browser/ttyd | Synthetische Bretter, deterministische Eingaben; lokale Testdaten löschbar |

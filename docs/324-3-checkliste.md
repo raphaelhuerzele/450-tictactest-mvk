@@ -1,6 +1,10 @@
 # Auftrag 324-3 – Umsetzung Punkt für Punkt
 
-Stand: 09.12.2026. Grundlage: BBW-PDF, Version 261201-f61ba963. Kein lokaler Test wird als Cloud-Deployment oder menschliche Abnahme ausgegeben.
+Stand 09.12.2026. Grundlage ist der BBW-Auftrag 324-3, Version 261201-f61ba963.
+
+Für **324-1** enthält das [Umgebungskonzept](environments.md) die Diskussionsantworten, die Matrix, die Szenarien A–D und die Git- und Ablaufdiagramme. Ergebnisse aus dem Plenum und dem Vergleich mit einer anderen Gruppe werden nach dem Unterricht ergänzt.
+
+Für **324-2** dokumentieren die [Infrastruktur-Nachweise](environments-evidence.md) die Übernahme ohne Instanzersatz, getrennte States, den späteren Isolationsversuch und den automatischen Release nach staging. Die aktuelle Baseline belegt identische Artefakte auf beiden Instanzen. Der jetzt sichtbare STAGING-Hinweis ist Teil der Laufzeitkonfiguration.
 
 ## 1. Schutz von prod
 
@@ -13,8 +17,8 @@ Stand: 09.12.2026. Grundlage: BBW-PDF, Version 261201-f61ba963. Kein lokaler Tes
 ## 2. Smoke und Umgebungsprüfungen
 
 - Nach Installation: `smoke.mjs` prüft Frontend, Versionsmarker, Web-Konsole, Health und beide erwarteten Komponentenversionen per GET.
-- Danach `gradlew environmentTest`: fünf lesende JUnit-Umgebungsprüfungen mit XML-/HTML-Report. Die vorgesehenen 450-2-Prüfungen sind als eigener Source-Set eingebunden; kein Cloud-Test wird in einen normalen `check` gezwungen.
-- Playwright prüft anschliessend die angezeigten Versionen, vollständige Partie, vier isolierte Sitzungen, Fehleingabe und Neustart. Die Partie hat heute keinen persistenten Datenstand.
+- Danach prüft `gradlew environmentTest` die Endpoints und den STAGING-Hinweis sowie auf prod den öffentlichen SSH-Port und die öffentliche Fehlerseite. JUnit meldet die Prüfungen der jeweils anderen Umgebung als übersprungen. XML- und HTML-Reports liegen im Workflow-Artefakt.
+- Playwright prüft anschliessend die angezeigten Versionen und eine vollständige Partie. Auf staging kommen der sichtbare Hinweis, vier isolierte Sitzungen, Fehleingabe und Neustart hinzu. Die Partie hat heute keinen persistenten Datenstand.
 - Alle Reports werden auch bei Fehlern als Actions-Artefakt mit Umgebungsname und Run-ID abgelegt.
 - **Lokal ausgeführt:** HTTP-Fixture grün, absichtlich falsche Frontend-Version rot, korrigierte Erwartung wieder grün. XML-Nachweise sind ausdrücklich lokale Fixture-Reports.
 
@@ -77,3 +81,10 @@ Für den historischen Hotfix-Vergleichsfehler wurde der neue Regressionstest tat
 Raw-Nachweise: [Run-Metadaten](evidence/324-3/github-runs.json), [JUnit live](evidence/324-3/live-staging-positive.xml), [Smoke live](evidence/324-3/live-staging-smoke.json), [Browser live](evidence/324-3/live-staging-browser.json), [negativer Smoke live](evidence/324-3/live-staging-negative-smoke.json).
 
 Die noch fehlenden vier weiteren bzw. vollständig kombinierten Deployment-Szenarien bleiben offen: Eine erfolgreiche lesende Prüfung des Bestands ersetzt keinen neuen, menschlich abgenommenen Release, Hotfix oder Rollback. Für den vollständigen Abschluss werden die bereits im Testkonzept verlangten drei UAT-Personen, PO-Bestätigung und unabhängige Freigaben benötigt. Die gültige AWS-Anmeldung ist inzwischen vorhanden und nicht mehr der Blocker.
+
+## Nachprüfung mit den ZIP-Aufträgen
+
+- Der [Live-Lauf vor der Konfigurationskorrektur](https://github.com/raphaelhuerzele/450-tictactest-mvk/actions/runs/48295340083) war beim Versions-Smoke grün und scheiterte anschliessend an TZ-U02. [JUnit-Bericht vor der Korrektur](evidence/324-3/staging-config-before.xml).
+- Der STAGING-Hinweis wurde per SSM auf der bestehenden Staging-Instanz eingerichtet. Eine zweite Ausführung bestätigte die Wiederholbarkeit. [SSM-Nachweis](evidence/324-3/staging-banner-apply.json).
+- Der [echte staging-Deployment-Lauf für v1.1.4](https://github.com/raphaelhuerzele/450-tictactest-mvk/actions/runs/48295530678) übersprang beide Installationen, weil die Zielversionen bereits aktiv waren. SHA-256, Smoke, JUnit und Browser bestanden. [Deployment-Beleg](evidence/324-3/staging-no-change-48295530678.json), [JUnit](evidence/324-3/staging-config-after.xml), [Browser](evidence/324-3/staging-browser-48295530678.json).
+- Für einen echten Abnahmeentscheid steht eine [Protokollvorlage](abnahme/vorlage.md) mit Testauswahl und den geforderten Feldern bereit.

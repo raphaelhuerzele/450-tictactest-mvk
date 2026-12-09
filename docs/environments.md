@@ -41,14 +41,14 @@ Status: **I** = im Repository implementiert, **K** = Konzept für Folgeaufträge
 | Zugriff App/Logs/SSH | Nur lokal; lokale Logs | Öffentliche Spiel-URL im Lab, Logs nur Betrieb über SSM; kein SSH | Öffentliche Spiel-URL im Lab, Logs nur Betrieb über SSM; kein SSH | I; Authentifizierung/TLS K |
 | Größe | Lokaler Rechner/Devcontainer | t3.micro, 1 GiB, maximal vier ttyd-Verbindungen | t3.micro, gleiche JVM-/Dienstlimits | I; Kapazität theoretisch |
 | Abbau erlaubt? | Jederzeit | Nur geplantes Experiment oder Wartung; Abnahme vorher sichern | Kein Routine-Abbau; ausdrückliche Betriebsentscheidung erforderlich | K; Zielwahl im Helfer I |
-| Erkennbar durch | localhost und lokales Terminal | Eigene URL, GitHub-Environment staging, Environment-Tags | Andere URL, GitHub-Environment prod, Environment-Tags | I; Banner K |
+| Erkennbar durch | localhost und lokales Terminal | Eigene URL, sichtbarer STAGING-Hinweis, GitHub-Environment staging und Environment-Tags | Andere URL, GitHub-Environment prod und Environment-Tags | I |
 | Eigene Zeile: State/Isolation | Kein Cloud-State | Account-qualifizierter bisheriger Workspace | Getrennter prod-Workspace | I |
 | Eigene Zeile: Freigabe | Lokaler Test | Gate-Ergebnisse und Abnahme dokumentieren | Freigabe nach G4, Rollback nach G5 | K (450-1) |
 | Eigene Zeile: Budget | Keine EC2-Kosten | Nach Arbeit beenden/stoppen gemäß Lab-Regeln | Ebenfalls Budget beachten; beide Instanzen kosten parallel | Betriebsregel |
 
 Für aussagekräftige Tests müssen auf staging und prod Betriebssystemfamilie und gepinnte AMI, Java-/ttyd-Version, nginx-/systemd-Vorlagen, Netzwerkpfade, JVM-Limits und die jeweils geprüften Artefakt-Digests übereinstimmen. Verschiedene aktuell aktive Versionen sind während einer Abnahme beabsichtigt. Größe darf abweichen, vermindert dann aber die Aussagekraft von Kapazitätstests.
 
-Unterschiedliche IPs, Instanz-IDs, Environment-Namen, CIDRs und Zugriffsrechte kommen aus Infrastruktur und Konfiguration, nie aus neu gebauten Artefakten. Vor jedem Eingriff werden Konto, Workspace und Ziel-URL kontrolliert. Der Workflow verlangt staging/prod als feste Auswahl; Outputs tragen den Umgebungsnamen und der Konfigurationshelfer weist Mischungen zurück. Ein sichtbares STAGING-Banner und stärkerer Prod-Zugriffsschutz sind noch konzeptionell.
+Unterschiedliche IPs, Instanz-IDs, Environment-Namen, CIDRs und Zugriffsrechte kommen aus Infrastruktur und Konfiguration. Vor jedem Eingriff werden Konto, Workspace und Ziel-URL kontrolliert. Der Workflow verlangt staging/prod als feste Auswahl. Outputs tragen den Umgebungsnamen und der Konfigurationshelfer weist Mischungen zurück. Der sichtbare STAGING-Hinweis kommt aus der Laufzeitkonfiguration. Weitergehender Zugriffsschutz für die öffentliche Spielkonsole bleibt konzeptionell.
 
 ## 3. Promotion und Entscheidungspunkte
 

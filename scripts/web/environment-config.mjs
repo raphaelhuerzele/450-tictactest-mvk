@@ -1,3 +1,12 @@
+import { createHash } from 'node:crypto';
+
+export function configurationDigest(values) {
+  const names = ['DEPLOYMENT_ENVIRONMENT', 'AWS_REGION', 'INSTANCE_ID', 'FRONTEND_URL', 'TERMINAL_URL', 'BACKEND_VERSION_URL'];
+  return createHash('sha256').update(JSON.stringify(
+    Object.fromEntries(names.map(name => [name, values[name]]))
+  )).digest('hex');
+}
+
 export const environments = ['staging', 'prod'];
 export function environmentVariables(outputs, environment) {
   if (!environments.includes(environment)) throw new Error('Select staging or prod explicitly.');

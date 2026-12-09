@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ch.bbw.m450.environment.EnvironmentTest" tests="5" skipped="3" failures="0" errors="0" timestamp="2026-12-09T11:51:37.292Z" hostname="runnervm5g69j" time="0.547">
+  <properties/>
+  <testcase name="TZ-U02 stagingHasVisibleBanner — Staging stellt den sichtbaren Hinweis bereit" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.232"/>
+  <testcase name="TZ-U03 prodDoesNotExposeSsh — Kein öffentlicher SSH-Zugang auf prod" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.009">
+    <skipped message="org.opentest4j.TestAbortedException: Assumption failed: assumption is not true" type="org.opentest4j.TestAbortedException">org.opentest4j.TestAbortedException: Assumption failed: assumption is not true
+	at org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:340)
+	at org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:127)
+	at org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:74)
+	at ch.bbw.m450.environment.EnvironmentTest.prodDoesNotExposeSsh(EnvironmentTest.java:94)
+</skipped>
+  </testcase>
+  <testcase name="TZ-U04 prodDoesNotExposeDebugDetails — Öffentliche Fehlerseite bleibt generisch" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.002">
+    <skipped message="org.opentest4j.TestAbortedException: Assumption failed: assumption is not true" type="org.opentest4j.TestAbortedException">org.opentest4j.TestAbortedException: Assumption failed: assumption is not true
+	at org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:340)
+	at org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:127)
+	at org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:74)
+	at ch.bbw.m450.environment.EnvironmentTest.prodDoesNotExposeDebugDetails(EnvironmentTest.java:106)
+</skipped>
+  </testcase>
+  <testcase name="TZ-U01 endpointsBelongToEnvironment — Terminal und Version gehören zum Ziel" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.132"/>
+  <testcase name="TZ-U02 prodHasNoStagingBanner — Kein Staging-Hinweis auf prod" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.001">
+    <skipped message="org.opentest4j.TestAbortedException: Assumption failed: assumption is not true" type="org.opentest4j.TestAbortedException">org.opentest4j.TestAbortedException: Assumption failed: assumption is not true
+	at org.junit.jupiter.api.Assumptions.throwAssumptionFailed(Assumptions.java:340)
+	at org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:127)
+	at org.junit.jupiter.api.Assumptions.assumeTrue(Assumptions.java:74)
+	at ch.bbw.m450.environment.EnvironmentTest.prodHasNoStagingBanner(EnvironmentTest.java:87)
+</skipped>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

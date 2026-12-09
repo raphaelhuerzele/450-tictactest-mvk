@@ -249,6 +249,16 @@ gh workflow run deploy.yml --ref main -f target_environment=prod -f release_tag=
 
 Dies fordert erst **nach** erfolgreichen automatischen Gates die Environment-Freigabe an. Ein manueller Aufruf, ein alter Workflow oder `--force` umgeht keine Ablehnung. Der Deploy-Client lädt die Registry von main; Workflows ohne neue Scope-Kennung werden abgewiesen. Push auf main bleibt reines CI, ohne Deployment. Pro Zielumgebung verhindert Concurrency überlappende Deployments; staging und prod haben unterschiedliche Gruppen.
 
+## 324-2: STAGING-Hinweis nach einem Wiederaufbau einrichten
+
+Nach einem geplanten Staging-Wiederaufbau zuerst die sechs Outputs in das GitHub Environment übernehmen und auf SSM warten. Dann die Instanzkonfiguration anwenden:
+
+```powershell
+node scripts/web/configure-staging-banner.mjs --apply
+```
+
+Der Befehl prüft die konfigurierte Instanz-ID, öffentliche IP und das AWS-Tag `Environment=staging`. Er ergänzt den Hinweis in `/etc/tictactest/config.js` genau einmal. Die Endpoints und Release-Artefakte bleiben erhalten. Dieser Schritt gehört zur Einrichtung nach einem Infrastruktur-Neuaufbau. Die anschliessende Release-Pipeline prüft die Konfiguration und die Sichtbarkeit des Hinweises.
+
 ## 324-3: Credentials nach langer Freigabewartezeit
 
 Vor dem Deploy wird STS geprüft, bevor App-Dateien verändert werden. Bei ungültiger Lab-Session: Lab starten und alle drei zusammengehörigen temporären Werte **lokal** im AWS-Profil erneuern. Danach:
