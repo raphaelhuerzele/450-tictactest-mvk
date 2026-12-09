@@ -2,8 +2,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 const seconds = Number(process.env.OBSERVE_SECONDS ?? '300');
 const version = process.env.EXPECTED_VERSION;
+const backendVersion = process.env.EXPECTED_BACKEND_VERSION ?? version;
+const frontendVersion = process.env.EXPECTED_FRONTEND_VERSION ?? version;
 const frontend = process.env.FRONTEND_URL;
-if (![300, 600].includes(seconds) || !/^\d+\.\d+\.\d+$/.test(version ?? '') || !frontend) throw new Error('Invalid observation inputs.');
+if (![300, 600].includes(seconds) || ![backendVersion,frontendVersion].every(value => /^\d+\.\d+\.\d+$/.test(value ?? '')) || !frontend) throw new Error('Invalid observation inputs.');
 const observations = [];
 const started = Date.now();
 do {
@@ -13,7 +15,8 @@ do {
     const results = await Promise.all(paths.map(async path => {
       const response = await fetch(`${frontend.replace(/\/$/, '')}${path}?observation=${Date.now()}`, { signal: AbortSignal.timeout(4000), cache: 'no-store' });
       const body = await response.text();
-      if (!response.ok || (path === '/' ? !body.includes('id="terminal"') : body.trim() !== version)) throw new Error(`Unexpected response at ${path}: HTTP ${response.status}`);
+      const expected = path === '/version' ? backendVersion : frontendVersion;
+      if (!response.ok || (path === '/' ? !body.includes('id="terminal"') : body.trim() !== expected)) throw new Error(`Unexpected response at ${path}: HTTP ${response.status}`);
       return response.status;
     }));
     sample.statuses = results;

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ch.bbw.m450.environment.EnvironmentTest" tests="5" skipped="0" failures="1" errors="0" timestamp="2026-12-09T10:36:47.542Z" hostname="RAPHAEL" time="0.892">
+  <properties/>
+  <testcase name="terminalIsReachable()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.194"/>
+  <testcase name="backendReportsExpectedVersion()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.008"/>
+  <testcase name="frontendAndVersionMarkersAreAvailable()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.006"/>
+  <testcase name="configurationAndHealthAreAvailable()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.01"/>
+  <testcase name="frontendReportsExpectedVersion()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.025">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;broken&gt; but was: &lt;1.2.0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;broken&gt; but was: &lt;1.2.0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1199)
+	at ch.bbw.m450.environment.EnvironmentTest.frontendReportsExpectedVersion(EnvironmentTest.java:45)
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -4,6 +4,10 @@ Alle relevanten Änderungen an TicTacTest werden in dieser Datei dokumentiert. D
 
 ## [Unreleased]
 
+### Added
+
+- 324-3: explizites Freigaberegister, unabhängiger prod-Schutz, unveränderte Promotion je Komponentenpaar, Zielversionsvergleich, Smoke/JUnit-Gates, Hotfix-Regression und kontrollierter Rollback.
+
 ## [1.1.4] - 2026-12-02
 
 ### Changed

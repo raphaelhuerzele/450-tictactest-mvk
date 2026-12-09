@@ -1,0 +1,8 @@
+{
+  "environment": "staging",
+  "instance": "i-0f6db70057a6fa154",
+  "configurationSha256": "0efc1ec7262c4490110a202cac8cd85d45c314d3f4894bfb5a13102d59abb8ee",
+  "checkedAt": "2026-12-09T10:48:43.118Z",
+  "ssmCommandId": "dc5d7827-85c3-4c3d-a68e-7e941b85ba35",
+  "output": "backend=1.1.4\nfrontend=1.1.4\nc325dbb1549d98d0ab147f88a0d67e9c8c7c8599e162678be8c9aa7c5a1dfc94  /opt/tictactest/current/game.jar\n0df51a8ce22e3d46deae26d013fd5612ecbf92111bc229d421443a4d3e7722a1  /opt/tictactest/frontend/current/../archive.zip\nactive\nactive\n"
+}

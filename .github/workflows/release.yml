@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: application-release
@@ -36,8 +37,9 @@ jobs:
 
           git fetch --no-tags origin main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "The release tag must point to a commit on main." >&2
-            exit 1
+            echo 'hotfix=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'hotfix=false' >> "$GITHUB_OUTPUT"
           fi
 
           version="${tag#v}"
@@ -54,13 +56,20 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Validate isolated hotfix and demonstrate failing-before/passing-after regression
+        if: steps.release.outputs.hotfix == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: node scripts/web/hotfix-check.mjs "$RELEASE_TAG"
+
       - name: Build and test release
         shell: bash
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           chmod +x ./gradlew
-          ./gradlew clean check jar frontendArchive runtimeArchive -PreleaseVersion="$VERSION" --no-daemon
+          ./gradlew check jar frontendArchive runtimeArchive -PreleaseVersion="$VERSION" --no-daemon
 
       - name: Test executable JAR
         shell: bash
@@ -85,12 +94,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.release.outputs.version }}
+          HOTFIX: ${{ steps.release.outputs.hotfix }}
         run: |
+          latest=()
+          if [ "$HOTFIX" = true ]; then latest=(--latest=false); fi
           gh release create "$GITHUB_REF_NAME" \
             build/release-assets/* \
             --verify-tag \
             --title "TicTacTest v${VERSION}" \
-            --notes-file release-notes.md
+            --notes-file release-notes.md "${latest[@]}"
+      - name: Save release quality and regression reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-quality-${{ github.run_id }}
+          path: |
+            build/reports/
+            build/test-results/
+            build/hotfix/
 
   deploy:
     needs: release
@@ -98,4 +119,3 @@ jobs:
     with:
       target_environment: staging
       release_tag: ${{ needs.release.outputs.tag }}
-    secrets: inherit

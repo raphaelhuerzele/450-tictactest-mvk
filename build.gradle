@@ -18,8 +18,25 @@ repositories {
 }
 
 sourceSets {
+    environmentTest {
+        java.srcDir 'src/environmentTest/java'
+        compileClasspath += sourceSets.test.compileClasspath
+        runtimeClasspath += sourceSets.test.runtimeClasspath
+    }
     quality {
         java.srcDir 'tools/sonarlint'
+    }
+}
+
+tasks.register('environmentTest', Test) {
+    description = 'Read-only HTTP environment checks (450-2), never part of a source-only build.'
+    group = 'verification'
+    testClassesDirs = sourceSets.environmentTest.output.classesDirs
+    classpath = sourceSets.environmentTest.runtimeClasspath
+    useJUnitPlatform()
+    outputs.upToDateWhen { false }
+    ['FRONTEND_URL', 'TERMINAL_URL', 'BACKEND_VERSION_URL', 'EXPECTED_BACKEND_VERSION', 'EXPECTED_FRONTEND_VERSION'].each { key ->
+        systemProperty key, System.getenv(key) ?: ''
     }
 }
 
@@ -101,7 +118,7 @@ tasks.named('pitest') {
 tasks.register('sonarLint', JavaExec) {
     group = 'verification'
     description = 'Run the SonarLint Java analyzer on production, test and analysis-tool sources.'
-    dependsOn testClasses, qualityClasses
+    dependsOn testClasses, qualityClasses, environmentTestClasses
     classpath = sourceSets.quality.runtimeClasspath
     mainClass = 'quality.SonarLintCheck'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }

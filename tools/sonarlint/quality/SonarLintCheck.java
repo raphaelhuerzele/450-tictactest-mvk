@@ -67,7 +67,8 @@ public final class SonarLintCheck {
                 .putExtraProperty("sonar.java.jdkHome", System.getProperty("java.home"))
                 .putExtraProperty("sonar.java.binaries", base.resolve("build/classes/java/main") + ","
                         + base.resolve("build/classes/java/quality"))
-                .putExtraProperty("sonar.java.test.binaries", base.resolve("build/classes/java/test").toString())
+                .putExtraProperty("sonar.java.test.binaries", base.resolve("build/classes/java/test") + ","
+                        + base.resolve("build/classes/java/environmentTest"))
                 .putExtraProperty("sonar.java.libraries", args[2].replace(java.io.File.pathSeparator, ","))
                 .putExtraProperty("sonar.java.test.libraries", args[2].replace(java.io.File.pathSeparator, ","))
                 .build();
@@ -160,7 +161,7 @@ public final class SonarLintCheck {
 
         @Override
         public boolean isTest() {
-            return relativePath().startsWith("src/test/");
+            return relativePath().startsWith("src/test/") || relativePath().startsWith("src/environmentTest/");
         }
 
         @Override

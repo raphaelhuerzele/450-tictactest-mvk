@@ -188,3 +188,116 @@ Ein Release reicht unveränderte Artefakte nach staging weiter, statt pro Umgebu
 Sind Umgebungen unterschiedlich aktuell, muss die Änderungserkennung deren tatsächlich deployte Backend-/Frontend-Tags separat speichern und gegen das Ziel vergleichen. Unser globaler vorheriger Release setzt eine fortlaufend aktualisierte Lab-Umgebung voraus. Nach einem ausgelassenen/fehlgeschlagenen Deployment, Rollback oder Wiederaufbau beide Komponenten gezielt mit `--force` installieren. Eine persistierte Komponenten-Historie je Umgebung wäre die nächste Ausbaustufe.
 
 Quellen: [GitHub Workflow-Ereignisse](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), [OIDC mit AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws), [SSM-Status](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitor-commands.html).
+
+## 324-3: Promotion und verbindliches Freigaberegister
+
+Stand 09.12.2026. Diese Ergänzung ersetzt frühere Hinweise, wonach prod noch ein ungeschützter manueller Bootstrap sei. Der Punkt-für-Punkt-Status einschliesslich offener menschlicher/Cloud-Nachweise steht in [324-3-checkliste.md](324-3-checkliste.md).
+
+`release.yml` baut ausschliesslich am Release-Tag und ruft staging auf. `deploy.yml` baut keine App-Artefakte: Es lädt die expliziten GitHub-Release-Assets, prüft Manifest und SHA-256, installiert nur die notwendigen Zielkomponenten und prüft danach deren tatsächliche Dateien auf EC2. Backend und Frontend können unterschiedliche Tags haben. Die Receipt enthält `tag`, `sourceCommit`, `environment`, das vorherige Paar, das nachherige Paar samt Digests und den Konfigurationshash.
+
+Die Änderungserkennung verwendet je Komponente den aktuell auf der **Zielumgebung** gemeldeten Tag. Ein auf staging abgelehnter Zwischenrelease ist keine Vergleichsbasis für prod. Die Freigabe gehört zum exakten auf staging installierten Komponentenpaar; prod erhält dieses Paar unverändert. Nach einer ausgelassenen Version oder einem Rollback wird der vollständige relevante Diff ermittelt. GitHubs Latest spielt keine Rolle.
+
+### Register und Abnahme
+
+`ops/approvals.json` wird auf main per reviewed PR gepflegt. Es ist absichtlich leer, bis echte Protokolle vorliegen. Ein unbekannter Kandidat ist nicht freigegeben. Bei Ablehnung einen Eintrag mit `status: rejected`, Tag, Grund und Issue-/Reportlink festhalten; der bestehende Ablehnungsverlauf bleibt in Git. Keine alten Tags auf korrigierte Bytes umbiegen.
+
+Eine Freigabe benötigt dieses Schema (Platzhalter sind keine gültige Abnahme):
+
+```json
+{
+  "schemaVersion": 1,
+  "candidates": {
+    "v1.2.0": {
+      "tag": "v1.2.0",
+      "status": "approved",
+      "sourceCommit": "40-stelliger Quellcommit des Releases",
+      "releaseRunId": 0,
+      "stagingRunId": 0,
+      "components": {
+        "backend": { "tag": "v1.2.0", "sha256": "64 Hexzeichen aus staging result.json" },
+        "frontend": { "tag": "v1.1.4", "sha256": "64 Hexzeichen aus staging result.json" }
+      },
+      "configurationSha256": "staging-Konfigurationshash aus result.json",
+      "prodConfigurationSha256": "Hash der freigegebenen prod-Variablen",
+      "approvedAt": "aktueller ISO-Zeitpunkt der echten Abnahme",
+      "releaseOwner": "GitHub-Login Release-Verantwortlicher",
+      "independentReviewer": "bernedom",
+      "reportUrl": "https://github.com/OWNER/REPO/issues/ABNAHME",
+      "regressionAndRollbackPassed": true,
+      "openHighOrCritical": 0,
+      "uat": {
+        "productOwnerAccepted": true,
+        "newParticipants": ["reale Person 1", "reale Person 2", "reale Person 3"],
+        "blockers": 0
+      }
+    }
+  }
+}
+```
+
+Die Personenangaben können pseudonymisiert sein, müssen aber über das Abnahmeprotokoll zuordenbar bleiben. UAT wird nicht automatisch erzeugt. Hohe/kritische Befunde oder rote Pflichtprüfungen sind nicht übersteuerbar. Mittlere/geringe Restrisiken weiterhin entsprechend Testkonzept dokumentieren. Reviewer prüft die in `reportUrl` referenzierten TC-08/09-/UAT-/Fehlerprotokolle, nicht nur die Boolean-Felder.
+
+Der Workflow prüft den Release-Qualitätsjob am Quellcommit, den erfolgreichen Staging-Run und dessen unveränderte Actions-Artefakte. Der freigebenden Person stehen die Links in der Zusammenfassung des Gates-Jobs zur Verfügung. Nach der Required-Reviewer-Freigabe werden Frist, Registry, Assets und Konfiguration erneut geprüft. Verzögerungen von mehr als 48 Stunden erfordern neue Prüfungen und bestätigte Abnahme.
+
+Den Hash aus den sechs **nicht geheimen** Environment-Variablen in dieser festen Reihenfolge berechnen: `DEPLOYMENT_ENVIRONMENT`, `AWS_REGION`, `INSTANCE_ID`, `FRONTEND_URL`, `TERMINAL_URL`, `BACKEND_VERSION_URL`. Hashbasis ist `JSON.stringify(Object.fromEntries(names.map(name => [name, value])))`, SHA-256. Staging-Hash wird automatisch in result.json gespeichert. Für prod die freigegebenen GitHub-Environment-Variablen verwenden. Ein späterer Infrastruktur-/URL-Wechsel macht die Freigabe ungültig.
+
+Manuelle Promotion auf dem aktuellen Kontrollworkflow main:
+
+```powershell
+gh workflow run deploy.yml --ref main -f target_environment=prod -f release_tag=v1.2.0 -f operation=promote
+```
+
+Dies fordert erst **nach** erfolgreichen automatischen Gates die Environment-Freigabe an. Ein manueller Aufruf, ein alter Workflow oder `--force` umgeht keine Ablehnung. Der Deploy-Client lädt die Registry von main; Workflows ohne neue Scope-Kennung werden abgewiesen. Push auf main bleibt reines CI, ohne Deployment. Pro Zielumgebung verhindert Concurrency überlappende Deployments; staging und prod haben unterschiedliche Gruppen.
+
+## 324-3: Credentials nach langer Freigabewartezeit
+
+Vor dem Deploy wird STS geprüft, bevor App-Dateien verändert werden. Bei ungültiger Lab-Session: Lab starten und alle drei zusammengehörigen temporären Werte **lokal** im AWS-Profil erneuern. Danach:
+
+```powershell
+aws sts get-caller-identity
+node scripts/web/sync-lab-secrets.mjs default staging
+node scripts/web/sync-lab-secrets.mjs default prod
+```
+
+Der Helper prüft STS zuerst und schreibt bei den Environment-Zielen ausschliesslich `DEPLOY_AWS_ACCESS_KEY_ID`, `DEPLOY_AWS_SECRET_ACCESS_KEY`, `DEPLOY_AWS_SESSION_TOKEN`. Werte gehen über stdin an gh und werden nicht ausgegeben. Die Namen verhindern einen unbeabsichtigten Fallback auf alte Repository-Secrets. Keine Schlüssel in Freigabekommentare, Release-Notizen oder Testreports schreiben. Der SSH-Key ist im SSM-Verfahren unnötig.
+
+Die Secret-Aktualisierung ist keine fachliche Freigabe. Anschliessend denselben unveränderten Release neu starten beziehungsweise fehlgeschlagene Jobs wiederholen. Nach mehr als 48 Stunden auch die betroffenen Gates/Abnahme erneuern. Beim Jobstart nach Required Review werden die aktuellen Environment-Secrets verwendet; ein zuvor gestarteter/fehlgeschlagener Job muss neu gestartet werden. Läuft STS grün, aber EC2/SSM ist offline, Instanz/Lab prüfen und nicht blind `tofu apply` ausführen.
+
+## 324-3: Hotfix-Notfallanleitung
+
+1. Incident anlegen, beide tatsächlich laufenden Prod-Komponenten und Digests sowie den bisherigen Staging-Kandidaten sichern. Nicht auf den zuletzt veröffentlichten Tag vertrauen. Im einfachen Fall unten läuft prod vollständig mit v1.1.4; bei gemischtem Paar den Baseline-Plan zuerst explizit klären.
+2. Isolierten Branch vom Prod-Tag erstellen: `git switch -c hotfix/1.1.5 v1.1.4`. Keine Feature-Commits von main mergen.
+3. Falls die alte Prod-Basis noch nicht die neue Pipeline enthält, ausschliesslich deren Kontroll-/Testdateien aus dem geprüften 324-3-Commit übernehmen. Keine `src/main`- oder `frontend`-Dateien aus dem unfertigen main kopieren. Die Release-Workflow-Version im Hotfix-Commit muss den neuen Hotfix-Weg enthalten.
+4. Einen gezielten Regressionstest unter `src/test/java/...Test.java` oder `scripts/web/...test.mjs` schreiben. Er muss den konkreten Fehler auf der Basis als Assertion reproduzieren; Import-/Compilerfehler zählen nicht. Dann nur den notwendigen fachlichen Fix ergänzen und lokal testen.
+5. `ops/hotfix.json` anlegen, Beispiel:
+
+```json
+{
+  "baseTag": "v1.1.4",
+  "bugDescription": "konkreter reproduzierter Fehler und Incident-Link",
+  "regressionTest": "src/test/java/ch/bbw/m450/tictactoe/MeineRegressionTest.java",
+  "testClass": "ch.bbw.m450.tictactoe.MeineRegressionTest"
+}
+```
+
+6. Changelog-Sektion `[1.1.5]` mit Fehler/Fix/Incident ergänzen, gezielt committen, Branch pushen und den stabilen unveränderlichen Tag v1.1.5 setzen. `hotfix-check.mjs` prüft Basis gegen beide Live-Prod-Versionen, Branch/Ancestry, keine Merge-Commits und den Test auf vorher/nachher. Die Baseline erhält nur die neue Testdatei. Vollständige Logs werden im Release-Report aufgehoben. Der Tag muss nicht auf main liegen; Hotfix wird mit `--latest=false` publiziert.
+7. Der neue Release geht automatisch auf staging. Die laufende Abnahme ist dafür bewusst unterbrochen. Smoke, JUnit-Umgebungsprüfungen, Browser und echte TC-08/09-/UAT-Abnahme ausführen. Alte Kandidaten ohne Fix dürfen nicht versehentlich später promotet werden.
+8. Im Registry-Eintrag nach echter Abnahme zusätzlich `hotfix: { "baseTag": "v1.1.4", "stagingRestoreTag": "v1.2.0" }` mit dem tatsächlich vorherigen oder einem neueren Wiederherstellungstag hinterlegen. Erst nach G4 und unabhängiger Required-Reviewer-Freigabe nach prod promoten. Der Client prüft erneut, ob die Prod-Basis noch stimmt.
+9. Nach bestandenem Prod-Deploy startet `restore-hotfix-staging.mjs` automatisch den registrierten Staging-Wiederherstellungslauf und wartet auf dessen Erfolg. Dessen URL steht in der Deployment-Evidence. Eine fehlgeschlagene Wiederherstellung macht den kontrollierenden Lauf rot und wird als Incident behandelt; der bereits produktive Fix wird nicht unbemerkt zurückgenommen.
+10. Fix-Commit per `cherry-pick` in einen neuen main-PR und gegebenenfalls den offenen Release-Branch zurückführen. Review und CI erneut durchführen. Den nächsten Feature-Release mit Fix neu auf staging abnehmen. Alten Kandidaten ohne Fix im Register als rejected festhalten. Im Nachweis Diff/Basis, vorher/nachher je Umgebung, Prüfsummen und Run-Links dokumentieren.
+
+Latest wird weder vom Deploy noch beim Instanzneustart aufgelöst: systemd startet den gespeicherten current-Symlink. Ein reiner Hotfix-Release darf keinen neueren Feature-Release inhaltlich zum alten Baseline-Stand zurücksetzen.
+
+## 324-3: Rollback nach G5
+
+Nur ein Registry-Eintrag mit Status approved, `previouslyGoodOnProd: true` und erfolgreichem `prodRunId` samt passenden Komponenten darf Ziel sein. Die neue `rollback`-Entscheidung benötigt `approvedAt` (maximal 48 Stunden), `releaseOwner`, `independentReviewer`, `reportUrl`, `incidentUrl`, `dataCompatible: true` und den freigegebenen `configurationSha256` von prod. Die alte Feature-UAT muss dabei nicht neu gespielt werden; die G5-Prüfungen bleiben zwingend.
+
+```powershell
+gh workflow run deploy.yml --ref main -f target_environment=prod -f release_tag=v1.1.4 -f operation=rollback
+```
+
+Auch hier Required Review; der Client installiert das bekannte Komponentenpaar ohne Neubau, prüft Digests, Versionen, Konsole und Partie und beobachtet danach fünf Minuten die Erreichbarkeit/Versionen. Bei einem Fehler ist der Lauf rot. Ein nur auf staging getesteter oder rejected Kandidat ist kein erlaubtes Rollback-Ziel. Incident mit Start/Ende, beiden Komponentenständen und Resultaten ergänzen. Die Notfallregel aus dem Testkonzept reduziert organisatorische Wartezeit, wird aber nicht als heimlicher technischer Bypass implementiert.
+
+## 324-3: Nachweise der fünf Fälle
+
+Die verbindliche Tabelle mit Status und tatsächlichen Prüfungen steht in [324-3-checkliste.md](324-3-checkliste.md#5-nachweis-der-fünf-cloud-fälle). Links erfolgreicher technischer Runs sind kein Ersatz für UAT. Es werden keine menschlichen Abnahmen, Releases oder Prod-Promotions nur für einen grünen Screenshot erfunden.

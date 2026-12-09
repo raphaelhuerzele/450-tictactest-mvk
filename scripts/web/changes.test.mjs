@@ -19,7 +19,7 @@ test('compare with previous stable release, ignoring drafts, prereleases and con
     { tag_name: 'v1.2.0-rc1', published_at: '2026-11-04T13:30:00Z', prerelease: true },
     { tag_name: 'devcontainer-v4.0.0', published_at: '2026-11-04T13:50:00Z' }
   ];
-  assert.equal(previousRelease(releases, 'v1.2.0'), 'v1.1.0');
-  assert.equal(previousRelease(releases, 'v1.1.0'), null);
+  assert.equal(previousRelease(releases, 'v1.2.0', (base) => base === 'v1.1.0'), 'v1.1.0');
+  assert.equal(previousRelease(releases, 'v1.1.0', () => false), null);
   assert.throws(() => previousRelease(releases, 'v9.0.0'), /published stable/);
 });

@@ -1,0 +1,19 @@
+﻿{
+    "checkedAt":  "2026-12-09T10:48:48.4578371Z",
+    "environment":  "prod",
+    "reviewers":  [
+                      "bernedom"
+                  ],
+    "preventSelfReview":  true,
+    "adminBypass":  false,
+    "branchPolicies":  [
+                           {
+                               "name":  "main",
+                               "type":  "branch"
+                           },
+                           {
+                               "name":  "v*.*.*",
+                               "type":  "tag"
+                           }
+                       ]
+}
