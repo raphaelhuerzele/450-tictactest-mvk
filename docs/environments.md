@@ -131,7 +131,7 @@ flowchart LR
   C --> N[v1.3.1: neue Abnahme]
 ```
 
-Heutige Grenzen, zu ändern/prüfen in 324-3: `release.yml` verlangt einen Tag auf main; Changelog-Auszug muss auch auf dem Hotfix-Branch passen; `previousRelease` wählt nach Veröffentlichungszeit und kann deshalb 1.2.1 nach 1.3.0 falsch einordnen; GitHubs „Latest“ muss einen Hotfix nicht zum fachlich neuesten Feature-Release machen. Das sind dokumentierte Folgearbeiten, keine bereits verfügbare Hotfix-Automation.
+Stand 09.12.2026: Die Umsetzung zu 324-3 erlaubt isolierte Hotfix-Tags ausserhalb main, prüft Regression vorher/nachher, vergleicht je Zielkomponente mit der laufenden Version und verwendet keine Latest-Auswahl. Hotfix-Releases erhalten --latest=false. Der aktuelle Ablauf und noch offene menschliche/Cloud-Nachweise stehen in [324-3-checkliste.md](324-3-checkliste.md).
 
 ### Szenario D – Rollback oder Hotfix?
 
