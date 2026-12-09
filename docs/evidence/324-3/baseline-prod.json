@@ -1,0 +1,8 @@
+{
+  "environment": "prod",
+  "instance": "i-0c79688126963af89",
+  "configurationSha256": "57d3fb79461fcc37e357ceb8cd3edc28e13aeeecb011ed50cb104d6e6ba582fb",
+  "checkedAt": "2026-12-09T10:48:47.427Z",
+  "ssmCommandId": "db504f6b-6034-406d-ace1-3135ed2738db",
+  "output": "backend=1.1.4\nfrontend=1.1.4\nc325dbb1549d98d0ab147f88a0d67e9c8c7c8599e162678be8c9aa7c5a1dfc94  /opt/tictactest/current/game.jar\n0df51a8ce22e3d46deae26d013fd5612ecbf92111bc229d421443a4d3e7722a1  /opt/tictactest/frontend/current/../archive.zip\nactive\nactive\n"
+}

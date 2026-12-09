@@ -1,0 +1,24 @@
+{
+  "tag": "v1.1.4",
+  "sourceCommit": "2c03b3ce365e4a043f600066344207980062aa11",
+  "environment": "staging",
+  "before": {
+    "backend": "v1.1.4",
+    "frontend": "v1.1.4"
+  },
+  "components": {
+    "backend": {
+      "tag": "v1.1.4",
+      "sha256": "c325dbb1549d98d0ab147f88a0d67e9c8c7c8599e162678be8c9aa7c5a1dfc94"
+    },
+    "frontend": {
+      "tag": "v1.1.4",
+      "sha256": "0df51a8ce22e3d46deae26d013fd5612ecbf92111bc229d421443a4d3e7722a1"
+    }
+  },
+  "configurationSha256": "0efc1ec7262c4490110a202cac8cd85d45c314d3f4894bfb5a13102d59abb8ee",
+  "backend": false,
+  "frontend": false,
+  "verification": "public-http",
+  "verifiedAt": "2026-12-09T11:51:26.424Z"
+}

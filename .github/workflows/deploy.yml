@@ -1,4 +1,5 @@
 name: Deploy released TicTacTest
+run-name: Deploy ${{ inputs.release_tag }} to ${{ inputs.target_environment || 'staging' }} (${{ inputs.operation || 'promote' }})
 
 on:
   workflow_call:
@@ -9,17 +10,13 @@ on:
       release_tag:
         required: true
         type: string
-    secrets:
-      AWS_ACCESS_KEY_ID:
-        required: false
-      AWS_SECRET_ACCESS_KEY:
-        required: false
-      AWS_SESSION_TOKEN:
-        required: false
+      operation:
+        default: promote
+        type: string
   workflow_dispatch:
     inputs:
       target_environment:
-        description: 'Explicit deployment target (prod bootstrap is manual; promotion follows in assignment 324-3)'
+        description: 'Explicit deployment target; prod always requires gates and review'
         type: choice
         options: [staging, prod]
         default: staging
@@ -28,9 +25,15 @@ on:
         description: 'Published release to redeploy, e.g. v1.1.0 (both components)'
         required: true
         type: string
+      operation:
+        description: 'Rollback additionally requires a known good prod target and incident approval'
+        type: choice
+        options: [promote, rollback]
+        default: promote
 
 permissions:
   contents: read
+  actions: write
 
 # A release made by GITHUB_TOKEN does not trigger a release-event workflow.
 # The release workflow therefore calls this reusable workflow explicitly.
@@ -39,13 +42,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gates:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || vars.AWS_DEPLOY_ENABLED == 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.target_environment == 'prod' && 'main' || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check production gates before requesting environment approval
+        if: inputs.target_environment == 'prod'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          OPERATION: ${{ inputs.operation || 'promote' }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          mkdir -p build/gates
+          if [ "$OPERATION" = rollback ]; then
+            node scripts/web/verify-production.mjs "$RELEASE_TAG" --rollback > build/gates/candidate.json
+          else
+            node scripts/web/verify-production.mjs "$RELEASE_TAG" > build/gates/candidate.json
+          fi
+          node -e 'const fs=require("fs"),r=JSON.parse(fs.readFileSync("build/gates/candidate.json"));fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,`Production approval for ${r.tag}\n\nAcceptance: ${r.reportUrl}\n\nStaging run: https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${r.stagingRunId}\n`);'
   deploy:
+    needs: gates
     if: github.event_name == 'workflow_dispatch' || vars.AWS_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment:
       name: ${{ inputs.target_environment || 'staging' }}
       url: ${{ vars.FRONTEND_URL }}
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - name: Validate deployment target
         env:
@@ -56,43 +86,82 @@ jobs:
           test "$CONFIGURED_TARGET" = "$TARGET"
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ inputs.target_environment == 'prod' && 'main' || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
       - name: Deploy and verify selected release artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-          FORCE_DEPLOY: ${{ github.event_name == 'workflow_dispatch' }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          OPERATION: ${{ inputs.operation || 'promote' }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DEPLOY_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DEPLOY_AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.DEPLOY_AWS_SESSION_TOKEN }}
+          CREDENTIALS_SCOPE: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
           AWS_REGION: ${{ vars.AWS_REGION }}
           DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
           INSTANCE_ID: ${{ vars.INSTANCE_ID }}
           BACKEND_VERSION_URL: ${{ vars.BACKEND_VERSION_URL }}
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          TERMINAL_URL: ${{ vars.TERMINAL_URL }}
         run: |
-          if [ "$FORCE_DEPLOY" = true ]; then
-            node scripts/web/deploy.mjs "$RELEASE_TAG" --force
+          if [ "$OPERATION" = rollback ]; then
+            test "$DEPLOYMENT_ENVIRONMENT" = prod
+            node scripts/web/deploy.mjs "$RELEASE_TAG" --rollback
           else
             node scripts/web/deploy.mjs "$RELEASE_TAG"
           fi
+      - name: Read-only smoke on selected environment
+        env:
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          TERMINAL_URL: ${{ vars.TERMINAL_URL }}
+          BACKEND_VERSION_URL: ${{ vars.BACKEND_VERSION_URL }}
+        run: node scripts/web/smoke.mjs
+      - name: Environment checks (450-2) and JUnit report
+        env:
+          DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          TERMINAL_URL: ${{ vars.TERMINAL_URL }}
+          BACKEND_VERSION_URL: ${{ vars.BACKEND_VERSION_URL }}
+        run: sh ./gradlew environmentTest --no-daemon
       - name: Check the public console in Chromium
         env:
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
         run: |
           npm install --prefix .tools/browser --no-save --package-lock=false playwright@1.64.1
           node .tools/browser/node_modules/playwright/cli.js install --with-deps chromium
           node scripts/web/browser-check.mjs
+      - name: Observe rollback target for five minutes
+        if: inputs.target_environment == 'prod' && inputs.operation == 'rollback'
+        env:
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          OBSERVE_SECONDS: '300'
+        run: node scripts/web/isolation-monitor.mjs
+      - name: Restore staging after a production hotfix
+        if: inputs.target_environment == 'prod' && inputs.operation != 'rollback'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: node scripts/web/restore-hotfix-staging.mjs "$RELEASE_TAG"
       - name: Save deployment evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: deployment-evidence
+          name: deployment-evidence-${{ inputs.target_environment || 'staging' }}-${{ github.run_id }}
+          retention-days: 90
           path: |
             build/deployment/
             build/web-evidence/
+            build/verification/
+            build/test-results/environmentTest/
+            build/reports/tests/environmentTest/
+            build/isolation-evidence/
           if-no-files-found: warn

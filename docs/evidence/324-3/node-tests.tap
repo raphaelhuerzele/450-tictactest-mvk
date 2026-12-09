@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: independent frontend/backend deployment, docs-only no-op, and explicit rollback
+ok 1 - independent frontend/backend deployment, docs-only no-op, and explicit rollback
+  ---
+  duration_ms: 1.985
+  type: 'test'
+  ...
+# Subtest: compare with previous stable release, ignoring drafts, prereleases and container tags
+ok 2 - compare with previous stable release, ignoring drafts, prereleases and container tags
+  ---
+  duration_ms: 1.7485
+  type: 'test'
+  ...
+# Subtest: environment outputs map identically for staging and prod
+ok 3 - environment outputs map identically for staging and prod
+  ---
+  duration_ms: 1.4559
+  type: 'test'
+  ...
+# Subtest: wrong target, absent configuration and cross-environment endpoints fail before writing
+ok 4 - wrong target, absent configuration and cross-environment endpoints fail before writing
+  ---
+  duration_ms: 1.7846
+  type: 'test'
+  ...
+# Subtest: hotfix must not use a newer feature release published before its own publication
+ok 5 - hotfix must not use a newer feature release published before its own publication
+  ---
+  duration_ms: 1.4367
+  type: 'test'
+  ...
+# Subtest: unassessed, rejected and stale releases fail closed, including manual paths
+ok 6 - unassessed, rejected and stale releases fail closed, including manual paths
+  ---
+  duration_ms: 6.2886
+  type: 'test'
+  ...
+# Subtest: human acceptance cannot be replaced by technical green tests
+ok 7 - human acceptance cannot be replaced by technical green tests
+  ---
+  duration_ms: 1.0462
+  type: 'test'
+  ...
+# Subtest: rollback requires a known good prod target and a fresh compatible incident decision
+ok 8 - rollback requires a known good prod target and a fresh compatible incident decision
+  ---
+  duration_ms: 0.6404
+  type: 'test'
+  ...
+# Subtest: skipped release compares each component against its actual target environment
+ok 9 - skipped release compares each component against its actual target environment
+  ---
+  duration_ms: 0.5032
+  type: 'test'
+  ...
+# Subtest: hotfix comparison ignores the release published most recently
+ok 10 - hotfix comparison ignores the release published most recently
+  ---
+  duration_ms: 0.2824
+  type: 'test'
+  ...
+# Subtest: a deliberately failed staging smoke or changed artifact blocks promotion
+ok 11 - a deliberately failed staging smoke or changed artifact blocks promotion
+  ---
+  duration_ms: 2.0807
+  type: 'test'
+  ...
+# Subtest: read-only smoke passes healthy endpoint versions and fails a deliberately wrong frontend version
+ok 12 - read-only smoke passes healthy endpoint versions and fails a deliberately wrong frontend version
+  ---
+  duration_ms: 88.3692
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 325.2065

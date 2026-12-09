@@ -14,8 +14,9 @@ for (const [name, value] of Object.entries({
   AWS_SECRET_ACCESS_KEY: credentials.SecretAccessKey,
   AWS_SESSION_TOKEN: credentials.SessionToken
 })) {
+  const targetName = ['staging','prod'].includes(scope) ? `DEPLOY_${name}` : name;
   try {
-    execFileSync('gh', ['secret', 'set', name, ...(scope === 'repository' ? [] : ['--env', scope]), '--repo', repository],
+    execFileSync('gh', ['secret', 'set', targetName, ...(scope === 'repository' ? [] : ['--env', scope]), '--repo', repository],
       { input: value, encoding: 'utf8', stdio: ['pipe', 'ignore', 'pipe'] });
   } catch { throw new Error(`Could not update ${name}. Retry the complete refresh; credential values were not printed.`); }
 }

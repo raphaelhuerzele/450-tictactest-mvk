@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ch.bbw.m450.environment.EnvironmentTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T10:52:15.193Z" hostname="runnervm5g69j" time="0.629">
+  <properties/>
+  <testcase name="terminalIsReachable()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.241"/>
+  <testcase name="backendReportsExpectedVersion()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.02"/>
+  <testcase name="frontendAndVersionMarkersAreAvailable()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.017"/>
+  <testcase name="configurationAndHealthAreAvailable()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.066"/>
+  <testcase name="frontendReportsExpectedVersion()" classname="ch.bbw.m450.environment.EnvironmentTest" time="0.017"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

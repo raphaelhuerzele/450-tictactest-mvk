@@ -26,13 +26,28 @@ jobs:
       url: ${{ vars.FRONTEND_URL }}
     timeout-minutes: 15
     env:
+      DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+      TERMINAL_URL: ${{ vars.TERMINAL_URL }}
+      BACKEND_VERSION_URL: ${{ vars.BACKEND_VERSION_URL }}
       EXPECTED_VERSION: ${{ inputs.expected_version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Read-only HTTP smoke on current environment
+        run: |
+          mkdir -p build/deployment
+          node -e 'const fs=require("fs"),tag=`v${process.env.EXPECTED_VERSION}`;fs.writeFileSync("build/deployment/result.json",JSON.stringify({components:{backend:{tag},frontend:{tag}}}));'
+          node scripts/web/smoke.mjs
+      - name: Environment checks with JUnit reports
+        run: sh ./gradlew environmentTest --no-daemon
       - name: Observe availability without changing the environment
         if: inputs.observe_seconds != '0'
         env:
@@ -50,4 +65,7 @@ jobs:
           path: |
             build/web-evidence/
             build/isolation-evidence/
+            build/verification/
+            build/test-results/environmentTest/
+            build/reports/tests/environmentTest/
           if-no-files-found: warn

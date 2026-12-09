@@ -1,3 +1,4 @@
+> **Auftrag 324-3 (09.12.2026):** Promotion-Gates, prod-Schutz, Zielversionsvergleich, Smoke-/JUnit-Umgebungsprüfungen und isolierter Hotfix-Weg sind ergänzt. Punkt-für-Punkt-Stand und ehrliche Nachweisgrenzen: [docs/324-3-checkliste.md](docs/324-3-checkliste.md). Bedienung, Credentials, Hotfix und Rollback: [docs/deployment.md](docs/deployment.md). Echte UAT und unabhängige Freigabe sind keine automatischen Tests.
 # 450-tictactest-mvk
 
 ## Webapp-Aufträge 324

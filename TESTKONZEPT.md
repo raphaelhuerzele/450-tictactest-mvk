@@ -1,11 +1,12 @@
 # Testkonzept – TicTacTest
 
-Version **2.0**, Stand 02.12.2026.
+Version **2.1**, Stand 09.12.2026.
 
 | Version | Datum | Änderung |
 | --- | --- | --- |
 | 1.0 | 25.10.2026 | Ausgangskonzept für Java-, Konsolen-, Property-, Coverage-, Mutation- und SonarLint-Tests (ursprünglich ohne Versionskopf) |
 | 1.1 | 02.12.2026 | Erste allgemeine Environment-/Promotion-Erweiterung, Merge ca91c17 |
+| 2.1 | 09.12.2026 | Pipeline-Zuordnung, Freigaberegister, Environment-Tests und Hotfix-Regression; fachliche Kriterien unverändert |
 | 2.0 | 02.12.2026 | Abgleich mit 324-1/324-2/450-1: dev lokal, versioniertes TZ/TC- und Gate-Kapitel, Validierung, Ablehnung, Rollback und theoretische Kapazitätsplanung |
 
 
@@ -79,7 +80,7 @@ PITest mutiert die Produktionsklassen mit dem standardmäßigen Mutatorensatz. H
 
 ## SonarLint-Prüfung
 
-`check` führt außerdem `sonarLint` aus. Ein kleiner Build-Adapter unter `tools/sonarlint/` verwendet die offiziellen SonarLint-Core- und SonarJava-Artefakte, aktiviert die 608 standardmäßig aktiven Java-Regeln und analysiert alle elf Java-Dateien unter `src/main`, `src/test` und `tools/sonarlint` mit Java-25-Binaries und vollständigem Test-/Tool-Classpath. Auch der Adapter selbst wird analysiert. Er ist ein separates Source Set und wird nicht in das Spiel-JAR aufgenommen. Er benötigt keinen Sonar-Server und überträgt keinen Quellcode an einen Analyse-Service.
+`check` führt außerdem `sonarLint` aus. Ein kleiner Build-Adapter unter `tools/sonarlint/` verwendet die offiziellen SonarLint-Core- und SonarJava-Artefakte, aktiviert die 608 standardmäßig aktiven Java-Regeln und analysiert alle Java-Dateien unter `src/main`, `src/test`, `src/environmentTest` und `tools/sonarlint` mit Java-25-Binaries und vollständigem Test-/Tool-Classpath. Auch der Adapter selbst wird analysiert. Er ist ein separates Source Set und wird nicht in das Spiel-JAR aufgenommen. Er benötigt keinen Sonar-Server und überträgt keinen Quellcode an einen Analyse-Service.
 
 Jeder gemeldete Befund sowie fehlgeschlagene Dateianalysen lassen den Build scheitern; ein nicht geladenes Java-Plugin oder eine leere Regelmenge ebenfalls. Der Bericht liegt unter `build/reports/sonarlint/report.txt` und wird automatisch von CI archiviert. Die Befunde wurden nicht durch pauschale Regeldeaktivierung ausgeblendet. Drei methodenspezifische, kommentierte Ausnahmen bleiben bewusst bestehen:
 
@@ -90,7 +91,7 @@ Das Ergebnis bezieht sich auf diese dokumentierten Standardregeln. Eine abweiche
 
 ## Tests und Freigaben für Environments
 
-Das verbindliche Kapitel [Environments und Quality Gates](docs/quality-gates.md) ist Bestandteil dieser Dokumentversion. Es enthält TZ-/TC-IDs, die Testarten pro Ort, die Gates G1–G5 mit Verantwortlichen und Nachweisen, Fehlerklassifikation, Verifikation/Validierung, Freigabe und Ablehnung, Rollback sowie die theoretische Kapazitätsplanung. Die geforderte Spalte „Umsetzung in der Pipeline“ bleibt für Auftrag 324-3 leer.
+Das verbindliche Kapitel [Environments und Quality Gates](docs/quality-gates.md) ist Bestandteil dieser Dokumentversion. Es enthält TZ-/TC-IDs, die Testarten pro Ort, die Gates G1–G5 mit Verantwortlichen und Nachweisen, Fehlerklassifikation, Verifikation/Validierung, Freigabe und Ablehnung, Rollback sowie die theoretische Kapazitätsplanung. Die Spalte „Umsetzung in der Pipeline“ ist für 324-3 ausgefüllt. Menschliche UAT und unabhängige Freigabe bleiben erforderlich.
 
 Umgebungsmatrix, Versionsszenarien und Abläufe werden ausschließlich in [docs/environments.md](docs/environments.md) definiert: dev bleibt lokal; Releases gehen nach staging; prod erhält in 324-2 zunächst einen manuellen Bootstrap. Das frühere Konzept einer dritten Cloud-Dev-Umgebung ist durch die konkreten Aufgabenblätter korrigiert. Menschliche Abnahme und Gruppenergebnisse werden nicht als bereits durchgeführt ausgegeben.
 

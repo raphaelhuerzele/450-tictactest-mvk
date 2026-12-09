@@ -36,3 +36,5 @@ crash.log
 frontend/config.js
 frontend/frontend-version.txt
 !**/.terraform.lock.hcl
+
+/*-324.log
