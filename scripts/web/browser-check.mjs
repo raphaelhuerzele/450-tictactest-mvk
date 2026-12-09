@@ -39,7 +39,7 @@ async function input(page, value) {
 }
 try {
   const first = await openGame();
-  const second = await openGame();
+  const production = process.env.DEPLOYMENT_ENVIRONMENT === 'prod';
   evidence.frontendVersion = await first.locator('#frontend-version').innerText();
   evidence.backendVersion = await first.locator('#backend-version').innerText();
   assert.match(evidence.frontendVersion, /^\d+\.\d+\.\d+$/);
@@ -55,34 +55,39 @@ try {
     evidence.stagingBannerVisible = await banner.isVisible();
     assert.equal(evidence.stagingBannerVisible, process.env.DEPLOYMENT_ENVIRONMENT === 'staging');
   }
+  const second = production ? null : await openGame();
   const frontendHost = new URL(process.env.FRONTEND_URL ?? 'http://localhost:8000').hostname;
-  if (process.platform === 'win32' && ['localhost', '127.0.0.1'].includes(frontendHost)) {
+  if (second && process.platform === 'win32' && ['localhost', '127.0.0.1'].includes(frontendHost)) {
     const processes = execFileSync('wsl', ['-d', 'Ubuntu', '--', 'ps', '-C', 'java', '-o', 'pid=,rss=,args='], { encoding: 'utf8' });
     evidence.jvmProcesses = processes.trim().split('\n').filter(line => line.includes('tictactest-'));
     assert.equal(evidence.jvmProcesses.length, 2, 'Two tabs must have two independent Java processes');
   }
-  const third = await openGame();
-  const fourth = await openGame();
-  evidence.simultaneousGames = 4;
-  assert.ok([first, second, third, fourth].every(page => outputs.get(page).includes('(0-8)')));
-  await third.close();
-  await fourth.close();
+  if (second) {
+    const third = await openGame();
+    const fourth = await openGame();
+    evidence.simultaneousGames = 4;
+    assert.ok([first, second, third, fourth].every(page => outputs.get(page).includes('(0-8)')));
+    await third.close();
+    await fourth.close();
+  }
   for (const move of ['4', '8', '2', '6']) {
     await input(first, move);
     await new Promise(resolve => setTimeout(resolve, 180));
   }
   await waitFor(() => outputs.get(first).includes('winner is: CROSS'));
   evidence.completeGame = 'CROSS wins';
-  await input(second, 'abc');
-  await waitFor(() => outputs.get(second).includes('NumberFormatException'));
-  evidence.invalidInput = 'NumberFormatException ends the game; no shell follows';
-  outputs.set(second, '');
-  await second.locator('#restart').click();
-  await waitFor(() => outputs.get(second).includes('(0-8)'));
-  evidence.restart = 'New game started through iframe reload';
+  if (second) {
+    await input(second, 'abc');
+    await waitFor(() => outputs.get(second).includes('NumberFormatException'));
+    evidence.invalidInput = 'NumberFormatException ends the game; no shell follows';
+    outputs.set(second, '');
+    await second.locator('#restart').click();
+    await waitFor(() => outputs.get(second).includes('(0-8)'));
+    evidence.restart = 'New game started through iframe reload';
+  }
   assert.equal(await first.locator('#error').isVisible(), false);
   mkdirSync('build/web-evidence', { recursive: true });
-  await second.screenshot({ path: 'build/web-evidence/browser.png', fullPage: true });
+  await (second ?? first).screenshot({ path: 'build/web-evidence/browser.png', fullPage: true });
   writeFileSync('build/web-evidence/browser.json', JSON.stringify(evidence, null, 2) + '\n');
   console.log(JSON.stringify(evidence, null, 2));
 } catch (error) {

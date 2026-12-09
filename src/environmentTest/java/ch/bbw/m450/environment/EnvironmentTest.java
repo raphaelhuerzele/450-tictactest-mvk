@@ -93,10 +93,10 @@ class EnvironmentTest {
     void prodDoesNotExposeSsh() throws IOException {
         assumeTrue(target().equals("prod"));
         try (var socket = new Socket()) {
-            socket.connect(new InetSocketAddress(frontend().getHost(), 22), 3000);
-            fail("Port 22 accepted a connection");
-        } catch (ConnectException | SocketTimeoutException blocked) {
-            // Security groups may filter the connection or the endpoint may refuse it.
+            IOException blocked = assertThrows(IOException.class,
+                    () -> socket.connect(new InetSocketAddress(frontend().getHost(), 22), 3000));
+            assertTrue(blocked instanceof ConnectException || blocked instanceof SocketTimeoutException,
+                    () -> "Unexpected network failure: " + blocked);
         }
     }
 
