@@ -8,9 +8,9 @@ not ok 1 - hotfix must not use a newer feature release published before its own 
   failureType: 'testCodeFailure'
   error: |-
     Expected values to be strictly equal:
-    
+
     'v1.3.0' !== 'v1.2.0'
-    
+
   code: 'ERR_ASSERTION'
   name: 'AssertionError'
   expected: 'v1.2.0'
