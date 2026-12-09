@@ -63,10 +63,15 @@ export function validateStagingEvidence(candidate, evidence, smoke, browser, jun
   assert.equal(browser.simultaneousGames, 4);
   assert.ok(browser.restart);
   assert.ok(browser.invalidInput);
+  assert.equal(browser.stagingBannerVisible, true, 'Staging banner was not visible in the browser');
   assert.match(junit, /<testsuite\b/);
   assert.ok(!/\b(?:failures|errors)="[1-9]\d*"/.test(junit), 'Environment tests failed');
-  assert.ok(!/<(?:failure|error|skipped)\b/.test(junit), 'Environment tests failed or skipped');
-  assert.ok(/\btests="[1-9]\d*"/.test(junit), 'Empty environment report');
+  assert.ok(!/<(?:failure|error)\b/.test(junit), 'Environment tests failed');
+  const testCases = junit.match(/<testcase\b[^>]*?\/>|<testcase\b[^>]*>[\s\S]*?<\/testcase>/g) ?? [];
+  for (const required of ['endpointsBelongToEnvironment', 'stagingHasVisibleBanner']) {
+    const result = testCases.find(entry => entry.slice(0, entry.indexOf('>')).includes(required));
+    assert.ok(result && !result.includes('<skipped'), `Missing successful staging check: ${required}`);
+  }
 }
 
 export function deploymentSelection(current, desired, pathsBetween, force = false) {

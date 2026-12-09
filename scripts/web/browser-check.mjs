@@ -50,6 +50,11 @@ try {
   }
   if (process.env.EXPECTED_FRONTEND_VERSION) assert.equal(evidence.frontendVersion,process.env.EXPECTED_FRONTEND_VERSION);
   if (process.env.EXPECTED_BACKEND_VERSION) assert.equal(evidence.backendVersion,process.env.EXPECTED_BACKEND_VERSION);
+  if (['staging', 'prod'].includes(process.env.DEPLOYMENT_ENVIRONMENT)) {
+    const banner = first.locator('#tictactest-staging-banner');
+    evidence.stagingBannerVisible = await banner.isVisible();
+    assert.equal(evidence.stagingBannerVisible, process.env.DEPLOYMENT_ENVIRONMENT === 'staging');
+  }
   const frontendHost = new URL(process.env.FRONTEND_URL ?? 'http://localhost:8000').hostname;
   if (process.platform === 'win32' && ['localhost', '127.0.0.1'].includes(frontendHost)) {
     const processes = execFileSync('wsl', ['-d', 'Ubuntu', '--', 'ps', '-C', 'java', '-o', 'pid=,rss=,args='], { encoding: 'utf8' });

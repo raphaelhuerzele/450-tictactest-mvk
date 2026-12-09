@@ -26,6 +26,7 @@ jobs:
       url: ${{ vars.FRONTEND_URL }}
     timeout-minutes: 15
     env:
+      DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
       FRONTEND_URL: ${{ vars.FRONTEND_URL }}
       TERMINAL_URL: ${{ vars.TERMINAL_URL }}
       BACKEND_VERSION_URL: ${{ vars.BACKEND_VERSION_URL }}

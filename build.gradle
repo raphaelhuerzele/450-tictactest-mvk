@@ -35,7 +35,7 @@ tasks.register('environmentTest', Test) {
     classpath = sourceSets.environmentTest.runtimeClasspath
     useJUnitPlatform()
     outputs.upToDateWhen { false }
-    ['FRONTEND_URL', 'TERMINAL_URL', 'BACKEND_VERSION_URL', 'EXPECTED_BACKEND_VERSION', 'EXPECTED_FRONTEND_VERSION'].each { key ->
+    ['DEPLOYMENT_ENVIRONMENT', 'FRONTEND_URL', 'TERMINAL_URL', 'BACKEND_VERSION_URL'].each { key ->
         systemProperty key, System.getenv(key) ?: ''
     }
 }

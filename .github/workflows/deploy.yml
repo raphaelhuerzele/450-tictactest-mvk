@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ inputs.target_environment == 'prod' && 'main' || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
@@ -60,6 +60,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
           OPERATION: ${{ inputs.operation || 'promote' }}
         run: |
+          test "$GITHUB_REF" = refs/heads/main
           mkdir -p build/gates
           if [ "$OPERATION" = rollback ]; then
             node scripts/web/verify-production.mjs "$RELEASE_TAG" --rollback > build/gates/candidate.json
@@ -85,7 +86,7 @@ jobs:
           test "$CONFIGURED_TARGET" = "$TARGET"
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ inputs.target_environment == 'prod' && 'main' || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
@@ -125,6 +126,7 @@ jobs:
         run: node scripts/web/smoke.mjs
       - name: Environment checks (450-2) and JUnit report
         env:
+          DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}
           TERMINAL_URL: ${{ vars.TERMINAL_URL }}
           BACKEND_VERSION_URL: ${{ vars.BACKEND_VERSION_URL }}
@@ -132,6 +134,7 @@ jobs:
       - name: Check the public console in Chromium
         env:
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          DEPLOYMENT_ENVIRONMENT: ${{ vars.DEPLOYMENT_ENVIRONMENT }}
         run: |
           npm install --prefix .tools/browser --no-save --package-lock=false playwright@1.64.1
           node .tools/browser/node_modules/playwright/cli.js install --with-deps chromium

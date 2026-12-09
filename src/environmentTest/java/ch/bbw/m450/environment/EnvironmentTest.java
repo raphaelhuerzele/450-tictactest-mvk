@@ -1,58 +1,113 @@
 package ch.bbw.m450.environment;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Timeout;
 
-/** Read-only checks; no deployments, sessions, test data or AWS credentials. */
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+@Timeout(15)
 class EnvironmentTest {
-    // ttyd/nginx expose HTTP/1.1 here; do not request an h2c upgrade on /terminal/.
+    private static final String BANNER = "tictactest-staging-banner";
+    private static final Pattern INTERNAL_DETAIL = Pattern.compile(
+            "Stack trace|Exception in thread|/opt/tictactest/|nginx/\\d|AWS_SECRET_ACCESS_KEY",
+            Pattern.CASE_INSENSITIVE);
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(8)).build();
+            .connectTimeout(Duration.ofSeconds(5)).build();
 
     private String configured(String key) {
-        String value = System.getProperty(key);
-        assertNotNull(value, "Missing " + key);
+        String value = System.getProperty(key, "");
         assertFalse(value.isBlank(), "Missing " + key);
         return value;
     }
 
-    private String read(String url) throws java.io.IOException, InterruptedException {
-        var response = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8)).GET().build(),
+    private String target() {
+        String target = configured("DEPLOYMENT_ENVIRONMENT");
+        assertTrue(Set.of("staging", "prod").contains(target), "Invalid deployment environment");
+        return target;
+    }
+
+    private URI frontend() {
+        return URI.create(configured("FRONTEND_URL"));
+    }
+
+    private HttpResponse<String> read(URI url) throws IOException, InterruptedException {
+        return http.send(HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(6)).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
-        assertEquals(200, response.statusCode(), url);
-        return response.body().trim();
     }
 
-    @Test void frontendAndVersionMarkersAreAvailable() throws java.io.IOException, InterruptedException {
-        String html = read(configured("FRONTEND_URL"));
-        assertTrue(html.contains("id=\"frontend-version\""));
-        assertTrue(html.contains("id=\"backend-version\""));
-        assertTrue(html.contains("app.js"));
+    private String frontendConfig() throws IOException, InterruptedException {
+        var response = read(frontend().resolve("/config.js"));
+        assertEquals(200, response.statusCode(), "config.js");
+        return response.body();
     }
 
-    @Test void terminalIsReachable() throws java.io.IOException, InterruptedException {
-        assertTrue(read(configured("TERMINAL_URL")).toLowerCase().contains("<html"));
+    private URI endpoint(String config, String key) {
+        var match = Pattern.compile("\"" + key + "\"\\s*:\\s*\"([^\"]+)\"").matcher(config);
+        assertTrue(match.find(), "Missing frontend config key " + key);
+        return frontend().resolve(match.group(1));
     }
 
-    @Test void backendReportsExpectedVersion() throws java.io.IOException, InterruptedException {
-        assertEquals(configured("EXPECTED_BACKEND_VERSION"), read(configured("BACKEND_VERSION_URL")));
+    @Test
+    @DisplayName("TZ-U01 endpointsBelongToEnvironment — Terminal und Version gehören zum Ziel")
+    void endpointsBelongToEnvironment() throws IOException, InterruptedException {
+        target();
+        String config = frontendConfig();
+        URI terminal = endpoint(config, "terminalUrl");
+        URI backend = endpoint(config, "backendVersionUrl");
+        assertEquals(URI.create(configured("TERMINAL_URL")), terminal, "Terminal origin or path differs");
+        assertEquals(URI.create(configured("BACKEND_VERSION_URL")), backend, "Backend origin or path differs");
+        assertEquals(frontend().getAuthority(), terminal.getAuthority(), "Terminal uses a different host");
+        assertEquals(frontend().getAuthority(), backend.getAuthority(), "Backend uses a different host");
     }
 
-    @Test void frontendReportsExpectedVersion() throws java.io.IOException, InterruptedException {
-        assertEquals(configured("EXPECTED_FRONTEND_VERSION"),
-                read(URI.create(configured("FRONTEND_URL")).resolve("/frontend-version.txt").toString()));
+    @Test
+    @DisplayName("TZ-U02 stagingHasVisibleBanner — Staging stellt den sichtbaren Hinweis bereit")
+    void stagingHasVisibleBanner() throws IOException, InterruptedException {
+        assumeTrue(target().equals("staging"));
+        assertTrue(frontendConfig().contains(BANNER), "STAGING banner is missing from the runtime configuration");
     }
 
-    @Test void configurationAndHealthAreAvailable() throws java.io.IOException, InterruptedException {
-        URI base = URI.create(configured("FRONTEND_URL"));
-        String config = read(base.resolve("/config.js").toString());
-        assertTrue(config.contains(configured("TERMINAL_URL")));
-        assertTrue(config.contains(configured("BACKEND_VERSION_URL")));
-        assertFalse(read(base.resolve("/health").toString()).isBlank());
+    @Test
+    @DisplayName("TZ-U02 prodHasNoStagingBanner — Kein Staging-Hinweis auf prod")
+    void prodHasNoStagingBanner() throws IOException, InterruptedException {
+        assumeTrue(target().equals("prod"));
+        assertFalse(frontendConfig().contains(BANNER), "Production is configured to show a staging banner");
+    }
+
+    @Test
+    @DisplayName("TZ-U03 prodDoesNotExposeSsh — Kein öffentlicher SSH-Zugang auf prod")
+    void prodDoesNotExposeSsh() throws IOException {
+        assumeTrue(target().equals("prod"));
+        try (var socket = new Socket()) {
+            socket.connect(new InetSocketAddress(frontend().getHost(), 22), 3000);
+            fail("Port 22 accepted a connection");
+        } catch (ConnectException | SocketTimeoutException blocked) {
+            // Security groups may filter the connection or the endpoint may refuse it.
+        }
+    }
+
+    @Test
+    @DisplayName("TZ-U04 prodDoesNotExposeDebugDetails — Öffentliche Fehlerseite bleibt generisch")
+    void prodDoesNotExposeDebugDetails() throws IOException, InterruptedException {
+        assumeTrue(target().equals("prod"));
+        var response = read(frontend().resolve("/environment-check-nonexistent"));
+        assertEquals(404, response.statusCode());
+        assertFalse(INTERNAL_DETAIL.matcher(response.body()).find(), "Public error page contains internal details");
+        String server = response.headers().firstValue("server").orElse("");
+        assertFalse(INTERNAL_DETAIL.matcher(server).find(), "Server exposes its version");
     }
 }

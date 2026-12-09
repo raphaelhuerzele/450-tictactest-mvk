@@ -51,10 +51,11 @@ test('a deliberately failed staging smoke or changed artifact blocks promotion',
   const record = candidate();
   const evidence = { environment:'staging', tag:record.tag, sourceCommit:record.sourceCommit, components:record.components, configurationSha256:record.configurationSha256 };
   const smoke = { passed:true,checkedAt:'2026-12-09T11:10:00Z',backendVersion:'1.2.0',frontendVersion:'1.1.4' };
-  const browser = { backendVersion:'1.2.0',frontendVersion:'1.1.4',completeGame:'CROSS wins',simultaneousGames:4,restart:'OK',invalidInput:'OK' };
-  const report = '<testsuite tests="4" failures="0" errors="0"></testsuite>';
+  const browser = { backendVersion:'1.2.0',frontendVersion:'1.1.4',completeGame:'CROSS wins',simultaneousGames:4,restart:'OK',invalidInput:'OK',stagingBannerVisible:true };
+  const report = '<testsuite tests="4" failures="0" errors="0"><testcase name="endpointsBelongToEnvironment()"/><testcase name="stagingHasVisibleBanner()"/><testcase name="prodHasNoStagingBanner()"><skipped/></testcase></testsuite>';
   validateStagingEvidence(record,evidence,smoke,browser,report,now);
   assert.throws(() => validateStagingEvidence(record,evidence,{ ...smoke,passed:false },browser,report,now));
   assert.throws(() => validateStagingEvidence(record,{ ...evidence,components:{} },smoke,browser,report,now));
   assert.throws(() => validateStagingEvidence(record,evidence,smoke,browser,'<testsuite tests="4" failures="1"/>',now));
+  assert.throws(() => validateStagingEvidence(record,evidence,smoke,browser,report.replace('stagingHasVisibleBanner()','missing()'),now));
 });
