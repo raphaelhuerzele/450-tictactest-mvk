@@ -10,7 +10,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Read-only checks; no deployments, sessions, test data or AWS credentials. */
 class EnvironmentTest {
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+    // ttyd/nginx expose HTTP/1.1 here; do not request an h2c upgrade on /terminal/.
+    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(8)).build();
 
     private String configured(String key) {
         String value = System.getProperty(key);
